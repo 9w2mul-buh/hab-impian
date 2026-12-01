@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font-size:14px}[hidden]{display:none!important}</style><title>Hab Impian</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap">
+<style>
+/* Layout: full-screen cozy isometric station; HUD floats on top; shop/fleet live in a slide-in Menu (bottom sheet on phone). Warm kampung palette: teal board, sun-gold actions. */
+:root{
+  --board:#123c3a; --board2:#185250; --board3:#1e605d; --ink:#f3fbf8; --muted:#a9cfc8;
+  --sun:#ffc23d; --sun-dk:#c48a00; --go:#2ec27e; --bad:#ff6b5b; --line:#2b6f6a;
+  --glass:rgba(18,60,58,.84);
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --gl:max(12px,env(safe-area-inset-left,0px)); --gr:max(12px,env(safe-area-inset-right,0px));
+  --gt:calc(env(safe-area-inset-top,0px) + 10px); --gb:calc(env(safe-area-inset-bottom,0px) + 10px);
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--board);color:var(--ink);font-family:var(--body);padding:0}
+.app{position:relative;width:100%;height:100%;min-height:max(560px,100vh);min-height:max(560px,100dvh);overflow:hidden;background:#9ad574}
+.stage{position:absolute;inset:0}
+#gl,#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv{touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+
+.hud-l{position:absolute;top:var(--gt);left:var(--gl);display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 210px);pointer-events:none}
+.money{display:inline-flex;align-items:baseline;gap:8px;background:var(--glass);backdrop-filter:blur(6px);border-radius:14px;padding:6px 12px;box-shadow:0 4px 0 #0a2524;align-self:flex-start}
+.money b{font-family:var(--display);font-size:1.35rem;color:var(--sun);font-variant-numeric:tabular-nums}
+.money span{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.goalpill{background:var(--glass);backdrop-filter:blur(6px);border-radius:12px;padding:5px 10px;font-size:.8rem;align-self:flex-start;max-width:100%}
+.goalpill .lbl{color:var(--muted);font-size:.65rem;letter-spacing:.12em;text-transform:uppercase}
+.goalpill .txt{font-weight:800}
+.goalpill .rw{color:#7ff0b4;font-weight:800;margin-left:4px}
+.hud-r{position:absolute;top:var(--gt);right:var(--gr);display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end;max-width:200px}
+.seg{display:flex;background:var(--glass);backdrop-filter:blur(6px);border-radius:12px;padding:3px;box-shadow:0 4px 0 #0a2524}
+.seg button{font-family:var(--display);font-weight:600;font-size:.9rem;border:0;background:none;color:var(--muted);border-radius:9px;padding:6px 10px;cursor:pointer}
+.seg button[aria-selected="true"]{background:var(--sun);color:#3a2600}
+.ibtn{font-family:var(--display);font-weight:600;font-size:.95rem;border:0;border-radius:12px;padding:8px 12px;cursor:pointer;background:var(--glass);color:var(--ink);backdrop-filter:blur(6px);box-shadow:0 4px 0 #0a2524;transition:transform .08s,box-shadow .08s}
+.ibtn:active{transform:translateY(3px);box-shadow:0 1px 0 #0a2524}
+.ibtn.menu{background:linear-gradient(180deg,#ffd46b,var(--sun));color:#3a2600;box-shadow:0 4px 0 var(--sun-dk)}
+.ibtn.menu:active{box-shadow:0 1px 0 var(--sun-dk)}
+.ibtn svg{width:18px;height:18px;vertical-align:-3px}
+.hint{position:absolute;left:50%;bottom:var(--gb);transform:translateX(-50%);background:var(--glass);border-radius:10px;padding:5px 12px;font-size:.78rem;color:var(--muted);pointer-events:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;transition:opacity .4s}
+
+.card{position:absolute;left:var(--gl);bottom:var(--gb);width:min(360px,calc(100% - 24px));background:linear-gradient(180deg,var(--board3),var(--board2));border-radius:16px;padding:12px 14px;box-shadow:0 6px 0 #0a2524,0 16px 30px #0007}
+.card h2{font-family:var(--display);font-size:1.2rem;margin:0 0 4px;padding-right:34px}
+.card p{margin:0 0 6px;color:var(--muted);font-size:.85rem}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.row .d{color:var(--muted);font-size:.78rem}
+.x{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:10px;border:0;background:#ffffff14;color:var(--ink);font-size:1.1rem;cursor:pointer}
+
+.scrim{position:absolute;inset:0;background:#0007;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(390px,100%);background:var(--board);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .22s ease;box-shadow:-10px 0 30px #0008;visibility:hidden}
+.drawer.on{transform:none;visibility:visible}
+@media (max-width:640px){
+  .drawer{top:auto;left:0;width:100%;height:78%;border-radius:20px 20px 0 0;transform:translateY(105%)}
+  .drawer.on{transform:none}
+  .hud-l{max-width:calc(100% - 150px)}
+  .hud-r{max-width:140px}
+  .money b{font-size:1.15rem}
+}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px var(--gr) 10px var(--gl);border-bottom:1px solid var(--line)}
+@media (min-width:641px){.dh{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}}
+.dh h2{font-family:var(--display);font-size:1.3rem;margin:0}
+.dh b{font-family:var(--display);color:var(--sun);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.dh .x{position:static}
+.dbody{overflow:auto;padding:8px var(--gr) calc(env(safe-area-inset-bottom,0px) + 20px) var(--gl);display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.sec{font-family:var(--display);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:8px 0 0}
+.stack{display:flex;flex-direction:column;gap:10px}
+.panel{background:linear-gradient(180deg,var(--board3),var(--board2));border-radius:14px;padding:10px 12px;box-shadow:0 5px 0 #0a2524,inset 0 1px 0 #ffffff14}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.item .n,.row .n{font-weight:800}
+.item .d{grid-column:1;color:var(--muted);font-size:.8rem}
+.buy{grid-row:1/3;grid-column:2;font-family:var(--display);font-weight:600;font-size:.95rem;border:0;border-radius:11px;padding:9px 12px;min-width:104px;background:linear-gradient(180deg,#ffd46b,var(--sun));color:#3a2600;cursor:pointer;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--sun-dk);transition:transform .08s,box-shadow .08s}
+.buy:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--sun-dk)}
+.buy:disabled{background:#2c5a57;color:#86aaa4;cursor:not-allowed;box-shadow:0 4px 0 #0f3331}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.how{font-size:.85rem;color:var(--muted);margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.stats{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.fleet{font-size:.82rem;color:var(--muted)}
+.fr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--line);align-items:center}
+.fr:last-child{border-bottom:0}
+.fr b{color:var(--ink);font-weight:800}
+.fr select{grid-column:2;grid-row:1;justify-self:end;max-width:100%;background:var(--board);color:var(--ink);border:1px solid var(--line);border-radius:6px;font-family:var(--body);font-size:.8rem;padding:3px 4px}
+.fr .st{grid-column:1/3;font-variant-numeric:tabular-nums}
+.reset{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-family:var(--body);cursor:pointer;align-self:flex-start;margin-top:6px}
+.reset.armed{border-color:var(--bad);color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.drawer,.scrim,.buy,.ibtn{transition:none}}
+</style>
+
+<div class="app" id="app">
+  <div class="stage" id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="cv" aria-label="Paparan permainan"></canvas></div>
+
+  <div class="hud-l">
+    <div class="money"><b id="money">RM 0</b><span id="rate"></span></div>
+    <div class="goalpill"><div class="lbl">Sasaran</div><span class="txt" id="goalTxt"></span><span class="rw" id="goalRw"></span></div>
+  </div>
+  <div class="hud-r">
+    <div class="seg" role="tablist" aria-label="Paparan">
+      <button type="button" role="tab" id="tabT" aria-selected="true">Stesen</button>
+      <button type="button" role="tab" id="tabM" aria-selected="false">Peta</button>
+    </div>
+    <button type="button" class="ibtn" id="fsBtn" aria-label="Skrin penuh" title="Skrin penuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button type="button" class="ibtn menu" id="menuBtn" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu</button>
+  </div>
+  <div class="hint" id="hint"></div>
+
+  <div class="card" id="card" hidden></div>
+
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-label="Menu permainan">
+    <div class="dh"><h2>Menu</h2><b id="money2">RM 0</b><button type="button" class="x" id="closeMenu" aria-label="Tutup menu">✕</button></div>
+    <div class="dbody">
+      <div class="stats panel" id="stats"></div>
+      <div class="sec">Stesen</div>
+      <div id="upTerminal" class="stack"></div>
+      <div class="sec">Bas</div>
+      <div id="upBus" class="stack"></div>
+      <div class="sec">Kapal Terbang</div>
+      <div id="upAir" class="stack"></div>
+      <div class="sec">Armada &amp; laluan</div>
+      <div class="fleet panel" id="fleet"></div>
+      <div class="sec">Cara main</div>
+      <ul class="how panel">
+        <li>Ketik pin <b>+</b> di tapak kosong untuk membina. Pembinaan ambil masa beberapa saat.</li>
+        <li>Ketik bangunan stesen untuk panggil penumpang.</li>
+        <li>Ketik bas atau kapal terbang yang sedang menunggu untuk berlepas segera.</li>
+        <li>Seret untuk gerakkan paparan. Cubit atau guna roda tetikus untuk zum.</li>
+        <li>Di Peta, ketik bandar untuk bina hentian bas atau lapangan terbang. Tambang laluan itu naik ×1.5.</li>
+      </ul>
+      <button class="reset" id="reset" type="button">Mula semula</button>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---------- world data (map plan coords 900x540) ---------- */
+const PW=900,PH=540;
+const P=(lon,lat)=>({x:(lon-97)*37.5,y:(15-lat)*37.5});
+const CITIES={
+  kl:{n:'Kuala Lumpur',...P(101.69,3.14)},
+  ipoh:{n:'Ipoh',...P(101.08,4.6)},
+  mlk:{n:'Melaka',...P(102.25,2.19)},
+  ktn:{n:'Kuantan',...P(103.33,3.82)},
+  jb:{n:'Johor Bahru',...P(103.76,1.6)},
+  sg:{n:'Singapura',...P(103.95,1.2)},
+  pg:{n:'Pulau Pinang',...P(100.33,5.41)},
+  kk:{n:'Kota Kinabalu',...P(116.07,5.98)},
+  kch:{n:'Kuching',...P(110.35,1.55)},
+  bkk:{n:'Bangkok',...P(100.5,13.75)},
+  tyo:{n:'Tokyo',x:870,y:30,off:true},
+};
+const BUS_ROUTES=[
+  {c:'ipoh',fare:6,time:8,cost:0,via:['kl','ipoh']},
+  {c:'mlk',fare:10,time:10,cost:450,via:['kl','mlk']},
+  {c:'ktn',fare:15,time:12,cost:1600,via:['kl','ktn']},
+  {c:'jb',fare:22,time:14,cost:4500,via:['kl','mlk','jb']},
+  {c:'sg',fare:32,time:16,cost:12000,via:['kl','mlk','jb','sg']}];
+const AIR_ROUTES=[
+  {c:'pg',fare:55,time:14,cost:0},{c:'kk',fare:95,time:17,cost:6000},
+  {c:'kch',fare:140,time:19,cost:16000},{c:'bkk',fare:220,time:22,cost:42000},
+  {c:'tyo',fare:420,time:26,cost:110000}];
+const ROUTES={bus:BUS_ROUTES,air:AIR_ROUTES};
+const BUS_CAP=20, AIR_CAP=60, HUB_BONUS=1.5;
+const hubCost=(type,i)=>type==='bus'?Math.round(300+ROUTES.bus[i].fare*70):Math.round(2000+ROUTES.air[i].fare*90);
+const hubName=(type,c)=>(type==='bus'?'Hentian Bas ':'Lapangan Terbang ')+CITIES[c].n;
+
+const GOALS=[
+  {t:'Kumpul RM 300',ok:s=>s.money>=300,r:100},
+  {t:'Beli bas kedua',ok:s=>s.buses>=2,r:150},
+  {t:'Bina platform bas ketiga',ok:s=>s.busGates>=3,r:200},
+  {t:'Buka laluan bas ke Melaka',ok:s=>s.busRoute>=1,r:250},
+  {t:'Bina hentian bas di bandar lain (Peta)',ok:s=>Object.keys(s.hubs).some(k=>k.startsWith('bus')),r:300},
+  {t:'Bina lapangan terbang',ok:s=>s.airport,r:600},
+  {t:'Beli kapal terbang pertama',ok:s=>s.planes>=1,r:1000},
+  {t:'Naik taraf stesen ke Tahap 4',ok:s=>s.term>=4,r:1500},
+  {t:'Hantar 1,000 penumpang',ok:s=>s.total>=1000,r:2500},
+  {t:'Terbang ke Kota Kinabalu',ok:s=>s.airRoute>=1,r:4000},
+  {t:'Bina 5 hab di seluruh peta',ok:s=>Object.keys(s.hubs).length>=5,r:10000},
+  {t:'Miliki 4 kapal terbang',ok:s=>s.planes>=4,r:15000},
+  {t:'Terbang ke Tokyo',ok:s=>s.airRoute>=4,r:60000},
+  {t:'Jadi jutawan: RM 1,000,000',ok:s=>s.money>=1e6,r:0}];
+
+const fresh=()=>({money:150,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
+let S=fresh();
+try{const raw=localStorage.getItem('habImpian1');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
+if(!S.vr||!S.vr.bus)S.vr={bus:[],air:[]};
+if(!Array.isArray(S.build))S.build=[];
+for(let i=0;i<S.buses;i++)if(S.vr.bus[i]==null)S.vr.bus[i]=S.busRoute;
+for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null)S.vr.air[i]=S.airRoute;
+const save=()=>{try{localStorage.setItem('habImpian1',JSON.stringify(S));}catch(e){}};
+
+const qCap=()=>15+15*S.term;
+const rate=()=>0.45+0.35*S.ads;
+const cost={
+  bus:()=>Math.round(140*Math.pow(1.6,S.buses-1)),
+  busGate:()=>Math.round(350*Math.pow(2.1,S.busGates-2)),
+  airport:()=>1200,
+  plane:()=>Math.round(2200*Math.pow(1.75,S.planes)),
+  planeGate:()=>Math.round(3000*Math.pow(2.2,S.planeGates-1)),
+  term:()=>Math.round(180*Math.pow(1.75,S.term-1)),
+  ads:()=>Math.round(120*Math.pow(1.55,S.ads-1)),
+};
+const rm=n=>'RM '+Math.floor(n).toLocaleString('en-MY');
+const fareOf=(type,i)=>ROUTES[type][i].fare*(S.hubs[type+':'+ROUTES[type][i].c]?HUB_BONUS:1);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+
+/* ---------- construction (takes time, like a real site) ---------- */
+const BUILD_TIME={busGate:()=>10,airport:()=>25,planeGate:()=>15,term:()=>6+S.term*2};
+const BUILD_DONE={busGate:()=>S.busGates++,airport:()=>{S.airport=true;},planeGate:()=>S.planeGates++,term:()=>S.term++};
+const building=k=>S.build.find(b=>b.k===k);
+function startBuild(k){if(building(k))return;S.build.push({k,end:Date.now()+BUILD_TIME[k]()*1000});}
+
+/* ---------- screen ---------- */
+const stage=document.getElementById('stage'), cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let W=900,H=540,DPR=1;
+const isNarrow=()=>W<640;
+
+/* ---------- station layout (world units) ---------- */
+const ROAD_Z=11, BAY_Z=7, RUNWAY_Z=-27, GATE_Z=-15;
+const BAY_X=i=>-6+i*7.5, GATE_X=j=>-4+j*14;
+const HOUSE={x:-24,z:4};
+const AIRT={x:-22,z:-13};
+
+let V=[];
+function makeVehicles(){
+  V=[];
+  for(let i=0;i<S.buses;i++)V.push({type:'bus',gate:i,state:'away',t:0,dur:.5+i*2,load:0,hue:i,ri:S.vr.bus[i]});
+  for(let i=0;i<S.planes;i++)V.push({type:'air',gate:i,state:'away',t:0,dur:1+i*3,load:0,hue:i,ri:S.vr.air[i]});
+}
+makeVehicles();
+const curRi=v=>S.vr[v.type][v.gate];
+
+let floats=[], spawnAcc=0;
+let view='terminal', selCity='kl';
+function floatText(x,y,txt,col,v){floats.push({x,y,txt,col,t:0,view:v||'terminal'});}
+
+function addPax(n){
+  for(let k=0;k<n;k++){
+    const air=S.airport&&S.planes>0&&Math.random()<0.32;
+    if(air){ if(S.qAir<qCap())S.qAir++; else S.lost++; }
+    else { if(S.qBus<qCap())S.qBus++; else S.lost++; }
+  }
+}
+function depart(v){
+  if(v.load<=0)return;
+  v.ri=curRi(v);
+  const earn=v.load*fareOf(v.type,v.ri);
+  S.money+=earn; S.total+=v.load;
+  const p=pos(v), s=toScreenW(p.x,(p.h||0)+5,p.z);
+  floatText(s.x,s.y,'+'+rm(earn),'#2ec27e');
+  v.state='out'; v.t=0; v.dur=v.type==='bus'?1.8:3.2;
+}
+function update(dt){
+  spawnAcc+=rate()*dt;
+  while(spawnAcc>=1){spawnAcc--;addPax(1);}
+  const now=Date.now();
+  for(const b of [...S.build])if(now>=b.end){
+    S.build.splice(S.build.indexOf(b),1);BUILD_DONE[b.k]();save();
+    floatText(W/2,H*.4,'Siap dibina!','#ffc23d');
+  }
+  for(const v of V){
+    v.t+=dt;
+    if(v.state==='away'&&v.t>=v.dur){v.state='in';v.t=0;v.dur=v.type==='bus'?2:3.6;}
+    else if(v.state==='in'&&v.t>=v.dur){v.state='load';v.t=0;v.load=0;v.board=0;}
+    else if(v.state==='load'){
+      const cap=v.type==='bus'?BUS_CAP:AIR_CAP, q=v.type==='bus'?'qBus':'qAir';
+      v.board+=dt*(v.type==='bus'?7:12);
+      while(v.board>=1&&S[q]>0&&v.load<cap){v.board--;S[q]--;v.load++;}
+      if(S[q]===0)v.board=Math.min(v.board,1);
+      const maxWait=v.type==='bus'?4.5:6.5;
+      if(v.load>=cap||(v.t>=maxWait&&v.load>0))depart(v);
+    }
+    else if(v.state==='out'&&v.t>=v.dur){v.state='away';v.t=0;v.dur=ROUTES[v.type][v.ri].time;v.carried=v.load;v.load=0;
+      const c=CITIES[ROUTES[v.type][v.ri].c];floatText(c.x,c.y-24,'+'+v.carried+' pelawat','#fff','map');}
+  }
+  for(const f of floats)f.t+=dt;
+  floats=floats.filter(f=>f.t<1.4);
+  while(S.goal<GOALS.length&&GOALS[S.goal].ok(S)){
+    const g=GOALS[S.goal];
+    if(g.r){S.money+=g.r;if(view==='map')floatText(PW/2,PH/2,'Sasaran tercapai! +'+rm(g.r),'#ffc23d','map');else floatText(W/2,H*.32,'Sasaran tercapai! +'+rm(g.r),'#ffc23d');}
+    S.goal++;
+  }
+}
+
+const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+const lerp=(a,b,p)=>a+(b-a)*p;
+function pos(v){
+  const p=Math.min(1,v.t/v.dur);
+  if(v.type==='bus'){
+    const bx=BAY_X(v.gate);
+    if(v.state==='load')return{x:bx,z:BAY_Z,h:0,yaw:0};
+    if(v.state==='in'){ if(p<.72)return{x:lerp(-80,bx,ease(p/.72)),z:ROAD_Z,h:0,yaw:0}; const q=ease((p-.72)/.28);return{x:bx,z:lerp(ROAD_Z,BAY_Z,q),h:0,yaw:Math.sin(q*Math.PI)*.35}; }
+    if(v.state==='out'){ if(p<.28){const q=ease(p/.28);return{x:bx,z:lerp(BAY_Z,ROAD_Z,q),h:0,yaw:-Math.sin(q*Math.PI)*.35};} const q=(p-.28)/.72; return{x:lerp(bx,95,q*q),z:ROAD_Z,h:0,yaw:0}; }
+  } else {
+    const gx=GATE_X(v.gate);
+    if(v.state==='load')return{x:gx,z:GATE_Z,h:0,yaw:0,a:0};
+    if(v.state==='in'){ if(p<.62){const q=ease(p/.62);return{x:lerp(-110,gx,q),z:RUNWAY_Z,h:18*Math.pow(1-q,1.6),yaw:0,a:-.1*(1-q)};} const q=ease((p-.62)/.38);return{x:gx,z:lerp(RUNWAY_Z,GATE_Z,q),h:0,yaw:-Math.sin(q*Math.PI)*1.2,a:0}; }
+    if(v.state==='out'){ if(p<.3){const q=ease(p/.3);return{x:gx,z:lerp(GATE_Z,RUNWAY_Z,q),h:0,yaw:Math.sin(q*Math.PI)*1.2,a:0};} const q=(p-.3)/.7; return{x:lerp(gx,140,q*q),z:RUNWAY_Z,h:28*Math.pow(q,2.2),yaw:0,a:.3*Math.min(1,q*2)}; }
+  }
+  return null;
+}
+
+/* ---------- cozy isometric scene (three.js, orthographic) ---------- */
+let three=null, camZoom=1, camT={x:-8,z:0};
+const busCols=['#e8553e','#2a9d8f','#f4a261','#7a5cb0','#2d84d6','#43aa8b'];
+const tailCols=['#e8553e','#2d84d6','#2a9d8f','#f2a900'];
+const ISO=new (window.THREE?THREE.Vector3:Object)(60,66,60);
+function initThree(){
+  if(!window.THREE)return null;
+  const gl=document.getElementById('gl');
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({canvas:gl,antialias:true});}catch(e){return null;}
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color('#9ad574');
+  const camera=new THREE.OrthographicCamera(-20,20,12,-12,-300,500);
+  scene.add(new THREE.HemisphereLight('#fff8e8','#7fa86a',.85));
+  const sun=new THREE.DirectionalLight('#fff1d6',.75);
+  sun.position.set(-25,50,35);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3;
+  Object.assign(sun.shadow.camera,{left:-75,right:75,top:60,bottom:-60,near:1,far:180});
+  sun.shadow.bias=-.0005;
+  scene.add(sun);scene.add(sun.target);
+  const mats={};
+  const mat=(c,o)=>{const k=c+(o?JSON.stringify(o):'');return mats[k]||(mats[k]=new THREE.MeshLambertMaterial(Object.assign({color:c},o||{})));};
+  const box=(w,h,d,c,x,y,z,par,noShadow)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=!noShadow;m.receiveShadow=true;par.add(m);return m;};
+  const cyl=(rt,rb,h,c,x,y,z,par,seg=12)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;par.add(m);return m;};
+  const ball=(r,c,x,y,z,par)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),mat(c));m.position.set(x,y,z);m.castShadow=true;par.add(m);return m;};
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(800,800),mat('#9ad574'));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+  // grass speckles & permanent scenery
+  const deco=new THREE.Group();scene.add(deco);
+  const T={renderer,scene,camera,sun,mat,box,cyl,ball,deco};
+  const tree=(x,z,s=1)=>{cyl(.25*s,.35*s,1.6*s,'#8a5a35',x,.8*s,z,deco,8);ball(1.4*s,'#4caf50',x,2.4*s,z,deco);ball(1*s,'#5cbf5f',x+.6*s,3.1*s,z+.3*s,deco);};
+  const bush=(x,z)=>{ball(.8,'#58b85a',x,.5,z,deco);ball(.6,'#6cc96b',x+.7,.4,z+.2,deco);};
+  const flower=(x,z,c)=>{cyl(.05,.05,.5,'#3e8e41',x,.25,z,deco,4);ball(.18,c,x,.55,z,deco);};
+  for(let x=-60;x<=90;x+=9){tree(x+Math.random()*3,17+Math.random()*4,.9+Math.random()*.4);}
+  for(let x=-70;x<=80;x+=11){tree(x+Math.random()*4,-40-Math.random()*6,1+Math.random()*.4);}
+  for(let z=-34;z<=14;z+=8){tree(-44-Math.random()*4,z,1);tree(60+Math.random()*5,z,1.1);}
+  for(let i=0;i<26;i++)bush(-50+Math.random()*110,15+Math.random()*2.5);
+  for(let i=0;i<60;i++)flower(-55+Math.random()*120,14.5+Math.random()*3,['#ffffff','#ffd54f','#ff8a80','#f48fb1'][i%4]);
+  // road & platform (permanent)
+  box(220,.1,4.4,'#5b5f66',10,.05,ROAD_Z,deco,true);
+  for(let x=-98;x<120;x+=4)box(2,.02,.25,'#ffe27a',x,.11,ROAD_Z,deco,true);
+  box(220,.25,.9,'#d8d2c4',10,.12,ROAD_Z+2.6,deco,true);
+  box(76,.3,7.8,'#ddd6c6',4,.15,5,deco,true);                    // stone platform
+  for(let x=-33;x<41;x+=2)box(.04,.02,7.8,'#cfc7b5',x,.31,5,deco,true);
+  box(76,.05,.3,'#ffd54f',4,.32,8.7,deco,true);                   // safety line
+  // fence behind the platform
+  for(let x=-34;x<=42;x+=2.4){box(.25,1.3,.25,'#a0703f',x,.65,1,deco);}
+  box(76.5,.18,.12,'#b98250',4,1.05,1,deco);box(76.5,.18,.12,'#b98250',4,.55,1,deco);
+  // clouds
+  const clouds=[];
+  for(let i=0;i<6;i++){const g=new THREE.Group();for(let k=0;k<4;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(2.2+Math.random()*1.6,10,8),new THREE.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:.95}));s.position.set(k*2.6,Math.random(),Math.random()*2);s.castShadow=true;g.add(s);}
+    g.position.set(-90+i*32,26+Math.random()*6,-40+Math.random()*50);scene.add(g);clouds.push(g);}
+  const staticG=new THREE.Group();scene.add(staticG);
+  const vehG=new THREE.Group();scene.add(vehG);
+  const people=[];
+  const shirts=['#e76f51','#2a9d8f','#264653','#e9c46a','#7a5cb0','#1982c4','#ff595e','#8ac926'];
+  for(let i=0;i<48;i++){const g=new THREE.Group();
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(.26,.32,.7,10),mat(shirts[i%8]));b.position.y=.55;b.castShadow=true;g.add(b);
+    const lg=new THREE.Mesh(new THREE.BoxGeometry(.4,.3,.25),mat('#3b4a6b'));lg.position.y=.15;g.add(lg);
+    const hd=new THREE.Mesh(new THREE.SphereGeometry(.33,12,10),mat('#f1c27d'));hd.position.y=1.15;hd.castShadow=true;g.add(hd);
+    if(i%3===0){const cap=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.14,12),mat(['#ffffff','#e8553e','#2d84d6'][i%3===0?(i/3)%3|0:0]));cap.position.y=1.38;g.add(cap);}
+    if(i%4===1){const bag=new THREE.Mesh(new THREE.BoxGeometry(.3,.4,.2),mat('#8bc34a'));bag.position.set(0,.6,-.3);g.add(bag);}
+    g.visible=false;g.rotation.y=Math.PI/4+(Math.random()-.5)*.6;scene.add(g);people.push({g,ph:Math.random()*6});}
+  Object.assign(T,{clouds,staticG,vehG,people,sig:'',houseHit:[]});
+  return T;
+}
+function boardTexture(txt,bg='#7a4a26',fg='#fff3dc',w=1024,h=200){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  x.fillStyle=bg;x.fillRect(0,0,w,h);x.strokeStyle='#5a3418';x.lineWidth=14;x.strokeRect(7,7,w-14,h-14);
+  x.fillStyle=fg;let fs=110;x.font='700 '+fs+'px Fredoka, sans-serif';while(x.measureText(txt).width>w-80&&fs>40){fs-=6;x.font='700 '+fs+'px Fredoka, sans-serif';}
+  x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+6);
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;
+}
+const stationName=()=>S.term>=6?'HAB IMPIAN':S.term>=4?'TERMINAL BANDAR':S.term>=2?'HENTIAN PEKAN':'HENTIAN KAMPUNG';
+function lotPatch(x,z,w,d,g){
+  const T=three;T.box(w,.06,d,'#b88a5a',x,.04,z,g,true);
+  const dash=(x1,z1,x2,z2)=>{const L=Math.hypot(x2-x1,z2-z1),n=Math.floor(L/1.2);for(let i=0;i<n;i+=1){const t=(i+.25)/n;const px=lerp(x1,x2,t),pz=lerp(z1,z2,t);T.box(Math.abs(x2-x1)>0?.7:.18,.04,Math.abs(z2-z1)>0?.7:.18,'#ffd54f',px,.1,pz,g,true);}};
+  dash(x-w/2,z-d/2,x+w/2,z-d/2);dash(x-w/2,z+d/2,x+w/2,z+d/2);dash(x-w/2,z-d/2,x-w/2,z+d/2);dash(x+w/2,z-d/2,x+w/2,z+d/2);
+}
+function scaffold(x,z,w,d,h,g){
+  const T=three;
+  T.box(w,.06,d,'#b88a5a',x,.04,z,g,true);
+  for(const sx of [-1,1])for(const sz of [-1,1])T.box(.2,h,.2,'#d9a441',x+sx*w/2,h/2,z+sz*d/2,g);
+  for(let y=1.2;y<h;y+=1.4){T.box(w,.14,.14,'#d9a441',x,y,z-d/2,g);T.box(w,.14,.14,'#d9a441',x,y,z+d/2,g);T.box(.14,.14,d,'#d9a441',x-w/2,y,z,g);T.box(.14,.14,d,'#d9a441',x+w/2,y,z,g);}
+  const net=new THREE.Mesh(new THREE.BoxGeometry(w*.9,h*.8,d*.9),new THREE.MeshLambertMaterial({color:'#7fc4e8',transparent:true,opacity:.35}));net.position.set(x,h*.4,z);g.add(net);
+  for(const s of [-1,1]){const c=T.cyl(.05,.3,.7,'#ff7a2f',x+s*(w/2+.8),.35,z+d/2+.6,g,10);T.box(.5,.05,.5,'#ff7a2f',c.position.x,.03,c.position.z,g,true);}
+}
+function buildHouse(g){
+  const T=three,L=S.term,hx=HOUSE.x,hz=HOUSE.z;
+  const w=8+Math.min(L,6)*.6,d=6,wallH=L>=3?5.6:3.4;
+  T.box(w+.4,.5,d+.4,'#b8a991',hx,.25,hz,g);                                   // stone base
+  const walls=T.box(w,wallH,d,'#f6e7c8',hx,.5+wallH/2,hz,g);
+  for(const sx of [-1,1])for(const sz of [-1,1])T.box(.4,wallH,.4,'#8a5a35',hx+sx*w/2,.5+wallH/2,hz+sz*d/2,g);
+  if(L>=3)T.box(w+.1,.3,d+.1,'#8a5a35',hx,.5+3.3,hz,g);
+  T.box(1.4,2.2,.15,'#6b3f1f',hx+w/2-1.6,1.6,hz+d/2+.05,g);                     // door
+  const win=(x,y,z,rot)=>{const m=T.box(1.3,1.1,.12,'#9fd3ec',x,y,z,g,true);m.rotation.y=rot;const f=T.box(1.5,.15,.2,'#ffffff',x,y-.62,z,g,true);f.rotation.y=rot;};
+  win(hx-w/2+1.6,2.2,hz+d/2+.05,0);
+  for(let i=0;i<2;i++)win(hx+w/2+.05,2.2,hz-1.4+i*2.8,Math.PI/2);
+  if(L>=3){win(hx-w/2+1.6,4.6,hz+d/2+.05,0);win(hx+w/2-1.8,4.6,hz+d/2+.05,0);for(let i=0;i<2;i++)win(hx+w/2+.05,4.6,hz-1.4+i*2.8,Math.PI/2);}
+  // ticket window with awning
+  T.box(1.8,.9,.12,'#3b4a6b',hx-.4,1.6,hz+d/2+.05,g,true);
+  T.box(2.4,.15,.9,'#e8553e',hx-.4,2.3,hz+d/2+.45,g);
+  // hip roof
+  const rg=new THREE.ConeGeometry(1,1,4);rg.rotateY(Math.PI/4);   // square base aligned to axes, then stretch
+  const rh=2.6, roof=new THREE.Mesh(rg,T.mat('#d9643a'));
+  roof.scale.set((w+1.6)/Math.SQRT2,rh,(d+1.6)/Math.SQRT2);roof.position.set(hx,.5+wallH+rh/2,hz);roof.castShadow=true;g.add(roof);
+  T.box(w+1.7,.25,d+1.7,'#b9502b',hx,.5+wallH+.05,hz,g);
+  // sign board
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w-1.2,7.2),1.25),new THREE.MeshBasicMaterial({map:boardTexture(stationName())}));
+  sign.position.set(hx-.3,L>=3?3.3:3.2,hz+d/2+.25);g.add(sign);
+  // clock
+  const clock=new THREE.Mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial({color:'#ffffff'}));clock.position.set(hx+w/2+.12,L>=3?3.9:3.0,hz+1.4);clock.rotation.y=Math.PI/2;g.add(clock);
+  const hand=new THREE.Mesh(new THREE.PlaneGeometry(.06,.4),new THREE.MeshBasicMaterial({color:'#333'}));hand.position.set(hx+w/2+.14,(L>=3?3.9:3.0)+.15,hz+1.4);hand.rotation.y=Math.PI/2;g.add(hand);
+  const hits=[walls,roof,sign];
+  if(L>=5){ // clock tower
+    const tx=hx-w/2+1.2,tz=hz-d/2+1.2,th=wallH+4.5;
+    const tw=T.box(2.2,th,2.2,'#f6e7c8',tx,.5+th/2,tz,g);
+    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,2,4),T.mat('#d9643a'));tr.rotation.y=Math.PI/4;tr.position.set(tx,.5+th+1,tz);tr.castShadow=true;g.add(tr);
+    const tc=new THREE.Mesh(new THREE.CircleGeometry(.7,24),new THREE.MeshBasicMaterial({color:'#ffffff'}));tc.position.set(tx,th-.6,tz+1.12);g.add(tc);
+    hits.push(tw);
+  }
+  // flower pots, bench, lamp by the house
+  for(const [x,z] of [[hx+w/2+.9,hz+d/2+.6],[hx-w/2-.6,hz+d/2+.6]]){T.cyl(.4,.3,.6,'#c0663a',x,.6,z,g,10);T.ball(.45,'#5cbf5f',x,1.15,z,g);T.ball(.14,'#ffffff',x+.2,1.5,z+.1,g);T.ball(.14,'#ff8a80',x-.2,1.45,z+.2,g);}
+  return hits;
+}
+function buildCanopy(g){
+  const T=three,x0=BAY_X(0)-4.4,x1=BAY_X(S.busGates-1)+4.4,len=x1-x0,cx=(x0+x1)/2;
+  for(let x=x0+.3;x<=x1;x+=7.5){T.box(.3,3.4,.3,'#8a5a35',x,1.85,2.6,g);T.box(.3,3.4,.3,'#8a5a35',x,1.85,5.4,g);}
+  T.box(len,.3,4,'#d9643a',cx,3.7,4,g);T.box(len+.2,.18,4.2,'#b9502b',cx,3.5,4,g);
+  for(let i=0;i<S.busGates;i++){const bx=BAY_X(i);
+    T.box(2.6,.18,.7,'#a0703f',bx-1.5,.85,3.4,g);T.box(2.6,.6,.12,'#a0703f',bx-1.5,1.2,3.05,g);
+    for(const s of [-1,1])T.box(.12,.5,.6,'#6b3f1f',bx-1.5+s*1.1,.5,3.4,g);
+    // bay markings
+    T.box(6.2,.03,.14,'#ffffff',bx,.33,BAY_Z-1.6,g,true);
+    for(const s of [-1,1])T.box(.14,.03,3.2,'#ffffff',bx+s*3.1,.33,BAY_Z,g,true);
+    // lamp
+    T.cyl(.08,.1,3.2,'#2f3a40',bx+3.4,1.75,8.2,g,8);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),new THREE.MeshBasicMaterial({color:'#ffe08a'}));bulb.position.set(bx+3.4,3.4,8.2);g.add(bulb);
+  }
+}
+function buildAirport(g){
+  const T=three;
+  T.box(260,.08,6.5,'#646a73',20,.05,RUNWAY_Z,g,true);
+  for(let x=-110;x<150;x+=6)T.box(3,.02,.3,'#ffffff',x,.1,RUNWAY_Z,g,true);
+  for(const s of [-1,1])T.box(260,.02,.18,'#ffffff',20,.1,RUNWAY_Z+s*2.9,g,true);
+  const ax0=-32,ax1=GATE_X(3)+8,az0=RUNWAY_Z+3.25,az1=-6.5;
+  T.box(ax1-ax0,.06,az1-az0,'#bfc6cf',(ax0+ax1)/2,.04,(az0+az1)/2,g,true);
+  for(let j=0;j<S.planeGates;j++){const gx=GATE_X(j);
+    T.box(.2,.02,8,'#ffd54f',gx-6,.09,GATE_Z,g,true);T.box(.2,.02,8,'#ffd54f',gx+6,.09,GATE_Z,g,true);
+    T.box(12,.02,.2,'#ffd54f',gx,.09,GATE_Z+4,g,true);
+    // stair truck
+    T.box(2.2,1,1.4,'#f6f6f6',gx+2.4,.6,GATE_Z+2.6,g);T.box(.9,1.5,.9,'#e8553e',gx+3.3,1.3,GATE_Z+2.6,g);}
+  // air terminal: small, friendly, modern
+  const x=AIRT.x,z=AIRT.z;
+  const at=T.box(12,4.2,7,'#ffffff',x,2.1,z,g);
+  T.box(12.05,1.8,7.05,'#8fcbe8',x,2.4,z,g,true);
+  T.box(13,.4,8,'#2d84d6',x,4.4,z,g);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,1.1),new THREE.MeshBasicMaterial({map:boardTexture('LAPANGAN TERBANG','#2d84d6','#ffffff')}));
+  sign.position.set(x,5.2,z+3.6);g.add(sign);
+  T.box(8.2,1.3,.2,'#2d84d6',x,5.2,z+3.45,g,true);
+  // control tower
+  const tx=-35,tz=-21;
+  T.cyl(.9,1.2,10,'#f3f3f3',tx,5,tz,g);
+  const cab=new THREE.Mesh(new THREE.CylinderGeometry(2,1.5,1.8,10),new THREE.MeshLambertMaterial({color:'#5fa9db'}));cab.position.set(tx,10.9,tz);cab.castShadow=true;g.add(cab);
+  T.cyl(2.2,2.2,.4,'#2d84d6',tx,12,tz,g,10);
+  // windsock
+  T.cyl(.06,.06,3,'#888',ax1+4,1.5,RUNWAY_Z+5,g,6);const sock=T.cyl(.25,.4,1.4,'#ff7a2f',ax1+4.7,2.8,RUNWAY_Z+5,g,8);sock.rotation.z=Math.PI/2;
+  return [at,sign];
+}
+function buildStatic(){
+  const T=three,g=T.staticG;
+  while(g.children.length)g.remove(g.children[0]);
+  T.houseHit=buildHouse(g);
+  buildCanopy(g);
+  T.airHit=[];
+  if(S.airport)T.airHit=buildAirport(g);
+  // lots & sites
+  const nb=S.busGates;
+  if(nb<6){const bx=BAY_X(nb);if(building('busGate'))scaffold(bx,BAY_Z-1,6,5,3,g);else lotPatch(bx,BAY_Z-1,6.4,5.4,g);}
+  if(!S.airport){if(building('airport'))scaffold(-8,-15,28,12,3.2,g);else lotPatch(-8,-15,30,14,g);}
+  else if(S.planeGates<4){const gx=GATE_X(S.planeGates);if(building('planeGate'))scaffold(gx,GATE_Z,10,7,2.6,g);else lotPatch(gx,GATE_Z,11,8,g);}
+  if(building('term'))scaffold(HOUSE.x,HOUSE.z,10+Math.min(S.term,6)*.6,7.5,(S.term>=3?5.6:3.4)+3.2,g);
+  T.sig=sceneSig();
+}
+const sceneSig=()=>[S.airport,S.busGates,S.planeGates,S.term,S.build.map(b=>b.k).sort().join('-')].join('|');
+function makeBus(col){
+  const T=three,g=new THREE.Group(),box=T.box;
+  box(5.4,1.9,2.3,col,0,1.45,0,g);
+  box(5.3,.3,2.2,'#ffffff',0,2.55,0,g);
+  box(5.44,.3,2.34,'#ffffff',0,.85,0,g);
+  const win=T.mat('#2f4f6f');
+  const w=new THREE.Mesh(new THREE.BoxGeometry(4.2,.8,2.36),win);w.position.set(-.4,1.85,0);g.add(w);
+  const ws=new THREE.Mesh(new THREE.BoxGeometry(.1,1,2),win);ws.position.set(2.72,1.75,0);g.add(ws);
+  box(.12,.2,.5,'#ffe08a',2.73,.95,.75,g,true);box(.12,.2,.5,'#ffe08a',2.73,.95,-.75,g,true);
+  const wg=new THREE.CylinderGeometry(.45,.45,.35,14),wm=T.mat('#2a2a2a');
+  for(const [x,z] of [[1.7,1.1],[1.7,-1.1],[-1.7,1.1],[-1.7,-1.1]]){const wh=new THREE.Mesh(wg,wm);wh.rotation.x=Math.PI/2;wh.position.set(x,.45,z);wh.castShadow=true;g.add(wh);}
+  return g;
+}
+function makePlane(col){
+  const T=three,g=new THREE.Group(),white=T.mat('#fbfcff');
+  const f=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,7,16),white);f.rotation.z=Math.PI/2;f.castShadow=true;g.add(f);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.85,16,12),white);nose.scale.set(1.6,1,1);nose.position.x=3.5;nose.castShadow=true;g.add(nose);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(.85,2.2,16),white);tail.rotation.z=Math.PI/2;tail.position.x=-4.6;tail.castShadow=true;g.add(tail);
+  const cock=new THREE.Mesh(new THREE.SphereGeometry(.45,10,8),T.mat('#2f4f6f'));cock.scale.set(1.2,.6,1.5);cock.position.set(4.2,.3,0);g.add(cock);
+  T.box(7,.14,1.74,'#2f4f6f',0,.3,0,g,true);
+  T.box(7.4,.22,1.76,col,-.2,-.25,0,g,true);
+  T.box(2,.18,8,'#dfe6ef',.2,-.3,0,g);
+  T.box(1.6,2,.18,col,-4.5,1.3,0,g);
+  T.box(1.1,.14,3,'#dfe6ef',-4.6,.25,0,g);
+  const eg=new THREE.CylinderGeometry(.32,.32,1.3,12),em=T.mat('#8592a8');
+  for(const z of [2,-2]){const e=new THREE.Mesh(eg,em);e.rotation.z=Math.PI/2;e.position.set(.6,-.7,z);e.castShadow=true;g.add(e);}
+  for(const [x,z] of [[2.6,0],[-.3,.8],[-.3,-.8]]){T.box(.16,.7,.16,'#555',x,-1.05,z,g,true);}
+  return g;
+}
+/* orthographic iso camera: fills any screen; drag pans, pinch/wheel zooms */
+function viewH(){const a=W/H;return Math.max(30,26/a)/camZoom;}
+function applyCam(){
+  const cam=three.camera,vh=viewH(),vw=vh*W/H;
+  camT.x=clamp(camT.x,-40,50);camT.z=clamp(camT.z,-32,14);
+  cam.left=-vw/2;cam.right=vw/2;cam.top=vh/2;cam.bottom=-vh/2;
+  cam.position.set(camT.x+ISO.x,ISO.y,camT.z+ISO.z);cam.lookAt(camT.x,0,camT.z);cam.updateProjectionMatrix();
+  three.sun.position.set(camT.x-25,50,camT.z+35);three.sun.target.position.set(camT.x,0,camT.z);
+}
+const _v=window.THREE?new THREE.Vector3():null;
+function toScreenW(wx,wy,wz){if(!three)return{x:W/2,y:H/2};_v.set(wx,wy,wz).project(three.camera);return{x:(_v.x+1)/2*W,y:(1-_v.y)/2*H};}
+function render3D(dt,now){
+  const T=three;
+  applyCam();
+  if(sceneSig()!==T.sig)buildStatic();
+  for(const c of T.clouds){c.position.x+=dt*1.3;if(c.position.x>110)c.position.x=-110;}
+  for(const ch of [...T.vehG.children])if(!V.includes(ch.userData.v))T.vehG.remove(ch);
+  for(const v of V){
+    if(!v.mesh||!T.vehG.children.includes(v.mesh)){v.mesh=v.type==='bus'?makeBus(busCols[v.hue%busCols.length]):makePlane(tailCols[v.hue%tailCols.length]);
+      v.mesh.traverse(o=>{o.userData.v=v;});T.vehG.add(v.mesh);}
+    const p=pos(v);
+    if(!p){v.mesh.visible=false;continue;}
+    v.mesh.visible=true;
+    v.mesh.rotation.set(0,p.yaw||0,0);
+    if(v.type==='bus'){v.mesh.position.set(p.x,.3,p.z);}
+    else{v.mesh.position.set(p.x,p.h+1.4,p.z);v.mesh.rotation.z=p.a||0;}
+  }
+  T.people.forEach((o,i)=>{const air=i>=24,k=i%24,n=air?S.qAir:S.qBus,m=o.g;
+    m.visible=k<Math.min(24,n)&&(!air||S.airport);
+    if(!m.visible)return;
+    const col=k%6,row=Math.floor(k/6);
+    const bx=air?AIRT.x-5.5+col*1.15:-16+col*1.1, bz=air?-8.4+row*1.05:4.2+row*1.1;
+    m.position.set(bx,.3+Math.max(0,Math.sin(now/300+o.ph))*.12,bz);});
+  T.renderer.render(T.scene,T.camera);
+}
+
+/* ---------- 2D overlay: bubbles, pins, timers ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
+function tag(txt,x,y,bg,fg,size=12,k=1){
+  size*=k;
+  ctx.font='800 '+size+'px Nunito, sans-serif';const w=ctx.measureText(txt).width+14*k,h=size+9*k;
+  ctx.fillStyle='#0003';rr(x-w/2,y-size+3*k,w,h,h/2);ctx.fill();
+  ctx.fillStyle=bg;rr(x-w/2,y-size,w,h,h/2);ctx.fill();
+  ctx.fillStyle=fg;ctx.textAlign='center';ctx.fillText(txt,x,y+2*k);
+}
+function timerBubble(x,y,ms){
+  const txt=mmss(ms);ctx.font='800 17px Nunito, sans-serif';const tw=ctx.measureText(txt).width,w=tw+44,h=32;
+  ctx.fillStyle='#0003';rr(x-w/2,y-h+3,w,h,12);ctx.fill();
+  ctx.fillStyle='#ffffff';rr(x-w/2,y-h,w,h,12);ctx.fill();
+  ctx.strokeStyle='#123c3a';ctx.lineWidth=2.5;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-6,y);ctx.lineTo(x,y+7);ctx.lineTo(x+6,y);ctx.fillStyle='#ffffff';ctx.fill();
+  const cx=x-w/2+16,cy=y-h/2;ctx.beginPath();ctx.arc(cx,cy,8,0,7);ctx.fillStyle='#ffc23d';ctx.fill();ctx.strokeStyle='#123c3a';ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,cy-5);ctx.moveTo(cx,cy);ctx.lineTo(cx+4,cy);ctx.stroke();
+  ctx.fillStyle='#123c3a';ctx.textAlign='left';ctx.fillText(txt,cx+13,cy+6);
+}
+function plusPin(x,y,ok,label,t){
+  const b=Math.sin(t/260)*3, r=17;y+=b;
+  ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(x,y+r+14-b,9,3,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(x-9,y+r-5);ctx.lineTo(x,y+r+12);ctx.lineTo(x+9,y+r-5);ctx.closePath();ctx.fillStyle=ok?'#ffc23d':'#c9c9c9';ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,r+3,0,7);ctx.fillStyle='#ffffff';ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=ok?'#ffc23d':'#c9c9c9';ctx.fill();
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-8,y);ctx.lineTo(x+8,y);ctx.moveTo(x,y-8);ctx.lineTo(x,y+8);ctx.stroke();ctx.lineCap='butt';
+  if(label&&!isNarrow())tag(label,x,y-r-12,'#ffffffee','#123c3a',11);
+}
+let pinsScr=[];
+function lotList(){
+  const L=[];
+  if(S.busGates<6)L.push({id:'busGate',x:BAY_X(S.busGates),y:1.2,z:BAY_Z-1,label:'Platform baharu'});
+  if(!S.airport)L.push({id:'airport',x:-8,y:1.2,z:-15,label:'Lapangan terbang'});
+  else if(S.planeGates<4)L.push({id:'planeGate',x:GATE_X(S.planeGates),y:1.2,z:GATE_Z,label:'Pintu berlepas'});
+  L.push({id:'term',x:HOUSE.x,y:(S.term>=3?5.6:3.4)+4.4,z:HOUSE.z,label:'Naik taraf stesen'});
+  return L;
+}
+function drawOverlay(now){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  if(!three){ctx.fillStyle='#123c3a';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='600 18px Fredoka, sans-serif';ctx.textAlign='center';
+    ctx.fillText('Paparan stesen tidak disokong. Guna tab Peta.',W/2,H/2);return;}
+  const n=isNarrow();
+  let s=toScreenW(-13.5,2.6,5.8);tag((n?'Bas ':'Menunggu bas ')+S.qBus+'/'+qCap(),s.x,s.y,'#ffffff','#123c3a');
+  if(S.airport){s=toScreenW(AIRT.x-2.6,2.6,-6.5);tag((n?'Terbang ':'Menunggu penerbangan ')+S.qAir+'/'+qCap(),s.x,s.y,'#ffffff','#123c3a');}
+  for(const v of V){if(v.state!=='load')continue;const p=pos(v);
+    s=toScreenW(p.x,v.type==='bus'?3.6:3.6,p.z);
+    const cap=v.type==='bus'?BUS_CAP:AIR_CAP;
+    tag(v.load+'/'+cap+(n?'':' · ketik untuk berlepas'),s.x,s.y,v.load>=cap*.6?'#2ec27e':'#ffc23d','#123c3a',11);}
+  pinsScr=[];
+  const nowMs=Date.now();
+  for(const l of lotList()){
+    const b=building(l.id);s=toScreenW(l.x,l.y,l.z);
+    if(b){timerBubble(s.x,s.y,b.end-nowMs);continue;}
+    const u=els[l.id].u, ok=S.money>=u.c()&&(!u.can||u.can());
+    plusPin(s.x,s.y,ok,l.label,now);pinsScr.push({id:l.id,x:s.x,y:s.y});
+  }
+}
+
+/* ---------- map ---------- */
+let mapZoom=1, mapPan={x:0,y:0}, mapFocused=false, MX={m:1,ox:0,oy:0};
+function mapXform(){
+  const portrait=W/H<1.2;
+  const base=portrait?H/PH*.9:Math.min(W/PW,H/PH);
+  const m=base*mapZoom, cw=PW*m, ch=PH*m;
+  if(!mapFocused){mapFocused=true;mapPan.x=(PW/2-CITIES.kl.x)*m*(portrait?1:0);}
+  const rx=Math.max(0,(cw-W)/2), ry=Math.max(0,(ch-H)/2);
+  mapPan.x=clamp(mapPan.x,-rx,rx);mapPan.y=clamp(mapPan.y,-ry,ry);
+  MX={m,ox:(W-cw)/2+mapPan.x,oy:(H-ch)/2+mapPan.y};
+}
+function routePath(type,i){
+  const r=ROUTES[type][i];
+  if(type==='bus')return{kind:'poly',pts:r.via.map(k=>CITIES[k])};
+  const a=CITIES.kl,b=CITIES[r.c],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+  let nx=-dy/L,ny=dx/L; if(ny>0){nx=-nx;ny=-ny;}
+  return{kind:'arc',a,b,c:{x:mx+nx*L*.22,y:my+ny*L*.22}};
+}
+function pointAt(path,q){
+  if(path.kind==='arc'){const {a,b,c}=path,u=1-q;
+    return{x:u*u*a.x+2*u*q*c.x+q*q*b.x,y:u*u*a.y+2*u*q*c.y+q*q*b.y,ang:Math.atan2(2*u*(c.y-a.y)+2*q*(b.y-c.y),2*u*(c.x-a.x)+2*q*(b.x-c.x))};}
+  const pts=path.pts;let tot=0;const seg=[];
+  for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);seg.push(l);tot+=l;}
+  let d=q*tot;
+  for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const f=seg[i]?Math.min(1,d/seg[i]):0,A=pts[i],B=pts[i+1];
+    return{x:lerp(A.x,B.x,f),y:lerp(A.y,B.y,f),ang:Math.atan2(B.y-A.y,B.x-A.x)};}d-=seg[i];}
+}
+const LAND=[
+  [[97,16],[98.2,13.5],[98.6,11.5],[98.5,9.5],[98.3,8.2],[99,7.6],[99.7,6.8],[100.1,6.5],[100.4,5.5],[100.6,4.8],[101,3.7],[101.3,3],[102,2.3],[103,1.6],[103.5,1.35],[104.3,1.4],[104,2.3],[103.4,3],[103.4,4],[103,5.3],[102.2,6.2],[101.5,6.8],[100.4,7.3],[100.2,8.4],[99.9,9.3],[99.3,10.5],[99.6,12],[100,13.4],[100.6,13.5],[100.9,12.7],[101.5,12.6],[102.3,12.1],[103,11.2],[104.5,10.4],[105,9],[106.5,10],[108,11.2],[109.3,12.5],[109.3,14],[108.8,16]],
+  [[94,6],[97.5,5.3],[98.7,3.9],[100.4,2.3],[101.5,1.7],[103.5,.4],[104.4,-1],[106.5,-3],[102,-5],[95,1.5]],
+  [[109,1.8],[109.6,2.1],[111,2.7],[113,3.3],[114.5,4.6],[115.5,5.2],[116.5,6.6],[117.2,7.1],[117.7,6.1],[119.3,5.3],[118,4.3],[117.9,1],[116.5,-1.5],[114,-3.5],[111,-3],[110,-1.5],[109,.5]],
+  [[118,13],[119.5,11],[121.5,9.5],[122,13],[121,16],[119,16]],
+];
+function landPath(poly,dx,dy){ctx.beginPath();poly.forEach(([lo,la],i)=>{const p=P(lo,la);i?ctx.lineTo(p.x+dx,p.y+dy):ctx.moveTo(p.x+dx,p.y+dy);});ctx.closePath();}
+function drawMapPin(c,isHome,open,s){
+  ctx.save();ctx.translate(c.x,c.y);ctx.scale(s,s);
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(2,2,isHome?13:8,isHome?4.5:3.2,0,0,7);ctx.fill();
+  if(isHome){
+    ctx.fillStyle='#f6e7c8';rr(-9,-12,18,12,2);ctx.fill();
+    ctx.fillStyle='#d9643a';ctx.beginPath();ctx.moveTo(-12,-12);ctx.lineTo(0,-22);ctx.lineTo(12,-12);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#6b3f1f';ctx.fillRect(-2,-7,4,7);
+  } else {
+    ctx.fillStyle=open?'#ffffff':'#d6dfd9';ctx.beginPath();ctx.arc(0,-12,6.5,0,7);ctx.fill();
+    ctx.beginPath();ctx.moveTo(-5,-9);ctx.lineTo(0,0);ctx.lineTo(5,-9);ctx.closePath();ctx.fill();
+    ctx.fillStyle=open?'#e8553e':'#8fa39b';ctx.beginPath();ctx.arc(0,-12,3.4,0,7);ctx.fill();
+  }
+  ctx.restore();
+}
+function drawMap(t){
+  mapXform();
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#7cc6e0';ctx.fillRect(0,0,W,H);
+  const {m,ox,oy}=MX, K=1/m, pk=Math.max(1,K*.8), lw=Math.max(1,K*.8), nar=isNarrow();
+  ctx.setTransform(DPR*m,0,0,DPR*m,DPR*ox,DPR*oy);
+  ctx.fillStyle='#ffffff22';
+  for(let x=-450;x<PW+450;x+=30)for(let y=-300;y<PH+300;y+=30){ctx.beginPath();ctx.arc(x+(y%60?15:0),y,1.2,0,7);ctx.fill();}
+  for(const poly of LAND){landPath(poly,0,6);ctx.fillStyle='#d8c08a';ctx.fill();}
+  for(const poly of LAND){landPath(poly,0,0);ctx.fillStyle='#9ad574';ctx.fill();ctx.strokeStyle='#f3e3b5';ctx.lineWidth=3;ctx.stroke();}
+  ctx.fillStyle='#ffffff99';ctx.font='italic 600 '+(15*Math.max(.8,K))+'px Nunito, sans-serif';ctx.textAlign='center';
+  ctx.fillText('Laut China Selatan',560,300);ctx.fillText('Selat Melaka',95,470);
+  ctx.fillStyle='#3f7d3a88';ctx.font='700 '+(13*Math.max(.8,K))+'px Fredoka, sans-serif';
+  ctx.fillText('THAILAND',95,170);ctx.fillText('SUMATERA',60,520);ctx.fillText('BORNEO',640,470);ctx.fillText('SEMENANJUNG',190,330);
+  const lineFor=(type,i)=>{const path=routePath(type,i),open=type==='bus'?i<=S.busRoute:(S.airport&&i<=S.airRoute);
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    if(path.kind==='poly'){ctx.beginPath();path.pts.forEach((p,k)=>k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+      if(open){ctx.strokeStyle='#ffffff';ctx.lineWidth=9*lw;ctx.stroke();ctx.strokeStyle='#5b5f66';ctx.lineWidth=6*lw;ctx.stroke();ctx.strokeStyle='#ffe27a';ctx.lineWidth=1.5*lw;ctx.setLineDash([5*lw,5*lw]);ctx.stroke();}
+      else{ctx.strokeStyle='#ffffff88';ctx.lineWidth=2.5*lw;ctx.setLineDash([2*lw,6*lw]);ctx.stroke();}}
+    else{ctx.beginPath();ctx.moveTo(path.a.x,path.a.y);ctx.quadraticCurveTo(path.c.x,path.c.y,path.b.x,path.b.y);
+      ctx.strokeStyle=open?'#2d84d6':'#ffffff66';ctx.lineWidth=(open?2.5:1.8)*lw;ctx.setLineDash(open?[10*lw,8*lw]:[2*lw,6*lw]);ctx.lineDashOffset=open?-t/60:0;ctx.stroke();}
+    ctx.restore();};
+  AIR_ROUTES.forEach((_,i)=>lineFor('air',i));
+  for(let i=BUS_ROUTES.length-1;i>=0;i--)lineFor('bus',i);
+  const trips=V.filter(v=>v.state==='away').map(v=>{const path=routePath(v.type,v.ri),p=Math.min(1,v.t/v.dur),back=p>.5,q=back?(1-p)*2:p*2,pt=pointAt(path,q);return{v,pt,q,ang:pt.ang+(back?Math.PI:0)};});
+  for(const {v,pt,ang} of trips){if(v.type!=='bus')continue;
+    ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(ang);ctx.scale(pk,pk);ctx.fillStyle='rgba(0,0,0,.25)';rr(-9,-3,20,10,4);ctx.fill();
+    ctx.fillStyle=busCols[v.hue%busCols.length];rr(-10,-6,20,10,4);ctx.fill();ctx.fillStyle='#fff';rr(-10,-6,20,3,2);ctx.fill();ctx.fillStyle='#2f4f6f';rr(4,-3,4,6,1);ctx.fill();ctx.restore();}
+  for(const id in CITIES){const c=CITIES[id];
+    const isHome=id==='kl', sel=id===selCity;
+    const bi=BUS_ROUTES.findIndex(r=>r.c===id), ai=AIR_ROUTES.findIndex(r=>r.c===id);
+    const open=isHome||(bi>=0&&bi<=S.busRoute)||(ai>=0&&S.airport&&ai<=S.airRoute);
+    if(sel){ctx.strokeStyle='#ffc23d';ctx.lineWidth=3*lw;ctx.beginPath();ctx.ellipse(c.x,c.y,(isHome?18:12)*pk,(isHome?7:5)*pk,0,0,7);ctx.stroke();}
+    drawMapPin(c,isHome,open,pk);
+    const below=id==='sg', left=['jb','mlk','pg'].includes(id)&&!(nar&&sel);
+    const showLabel=!nar||sel||isHome;
+    const fs=(isHome?15:13)*K;
+    ctx.font='700 '+fs+'px Fredoka, sans-serif';ctx.textAlign=left?'right':'left';
+    const off=12*K;
+    let lx=left?c.x-off:c.x+off, ly=below?c.y+fs+4*K:c.y+fs*.3;
+    const label=nar&&isHome&&!sel?'KL':(c.off?'↗ ':'')+c.n+(isHome&&!nar?' · Hab Impian':'')+(open?'':' 🔒');
+    if(showLabel){
+      ctx.strokeStyle='#ffffff';ctx.lineWidth=fs/3;ctx.strokeText(label,lx,ly);
+      ctx.fillStyle=open?'#123c3a':'#123c3a88';ctx.fillText(label,lx,ly);
+    } else {lx=c.x+6*K;ly=c.y-4*K;}
+    let k=0;const bk=K,by=ly+6*bk;
+    const badge=(txt,col)=>{const w=24*bk,h=15*bk,x0=left?lx-(k+1)*(w+3*bk):lx+k*(w+3*bk);ctx.fillStyle='#0003';rr(x0,by+3*bk,w,h,5*bk);ctx.fill();ctx.fillStyle=col;rr(x0,by,w,h,5*bk);ctx.fill();ctx.fillStyle='#123c3a';ctx.font='800 '+(10*bk)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.fillText(txt,x0+w/2,by+11*bk);k++;};
+    if(isHome){badge('BAS','#ffc23d');if(S.airport)badge('✈','#9fd3ff');}
+    else{if(S.hubs['bus:'+id])badge('BAS','#ffc23d');if(S.hubs['air:'+id])badge('✈','#9fd3ff');}
+  }
+  for(const {v,pt,q,ang:a0} of trips){if(v.type!=='air')continue;
+    const alt=(4+18*Math.sin(Math.PI*q))*pk;let ang=a0;
+    ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(pt.x,pt.y,10*pk,4*pk,ang,0,7);ctx.fill();
+    ctx.save();ctx.translate(pt.x,pt.y-alt);ctx.scale(pk,pk);
+    if(Math.cos(ang)<0){ctx.scale(-1,1);ang=Math.PI-ang;}
+    ctx.rotate(ang);
+    const col=tailCols[v.hue%tailCols.length];
+    ctx.fillStyle='#dfe6ef';ctx.beginPath();ctx.moveTo(-2,0);ctx.lineTo(-8,-10);ctx.lineTo(-4,-10);ctx.lineTo(6,0);ctx.lineTo(-4,10);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,0,15,3.4,0,0,7);ctx.fill();
+    ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(-11,0);ctx.lineTo(-16,-5);ctx.lineTo(-13,-5);ctx.lineTo(-8,0);ctx.lineTo(-13,5);ctx.lineTo(-16,5);ctx.closePath();ctx.fill();
+    ctx.restore();}
+}
+function drawFloats(){
+  if(view==='map'){const {m,ox,oy}=MX;ctx.setTransform(DPR*m,0,0,DPR*m,DPR*ox,DPR*oy);}
+  else ctx.setTransform(DPR,0,0,DPR,0,0);
+  const fs=view==='map'?20/MX.m:20;
+  for(const f of floats){if(f.view!==view)continue;ctx.globalAlpha=1-f.t/1.4;ctx.fillStyle=f.col;ctx.font='700 '+fs+'px Fredoka, sans-serif';ctx.textAlign='center';
+    ctx.strokeStyle='#123c3a';ctx.lineWidth=fs/5;const dy=f.t*fs*2;ctx.strokeText(f.txt,f.x,f.y-dy);ctx.fillText(f.txt,f.x,f.y-dy);}
+  ctx.globalAlpha=1;
+}
+
+/* ---------- pop-up card (city or building lot) ---------- */
+const cardEl=document.getElementById('card');
+function cityInfo(id){
+  const c=CITIES[id];
+  if(id==='kl')return{h:'Kuala Lumpur · Hab Impian',p:'Stesen anda. Semua bas dan kapal terbang bertolak dari sini. Ketik bandar lain untuk bina hab di sana.',rows:[]};
+  const rows=[];let p='';
+  for(const type of ['bus','air']){
+    const i=ROUTES[type].findIndex(r=>r.c===id);if(i<0)continue;
+    const r=ROUTES[type][i],open=type==='bus'?i<=S.busRoute:(S.airport&&i<=S.airRoute);
+    p+=(type==='bus'?'Laluan bas':'Penerbangan')+': tambang '+rm(r.fare)+' · perjalanan '+r.time+' saat. ';
+    if(!open){p+=(type==='air'&&!S.airport?'Bina lapangan terbang dahulu. ':'Buka laluan ini dalam Menu. ');continue;}
+    const key=type+':'+id;
+    rows.push({key,type,i,name:hubName(type,id),built:!!S.hubs[key],d:S.hubs[key]?'Sudah dibina · tambang ×'+HUB_BONUS:'Tambang naik ×'+HUB_BONUS+' ('+rm(r.fare)+' → '+rm(r.fare*HUB_BONUS)+')'});
+  }
+  return{h:c.n,p,rows};
+}
+let cardMode=null;
+function renderCity(){
+  cardMode={kind:'city'};
+  const info=cityInfo(selCity);
+  cardEl.innerHTML='<button type="button" class="x" data-close aria-label="Tutup">✕</button><h2></h2><p></p>'+info.rows.map(r=>'<div class="row"><div><div class="n"></div><div class="d"></div></div><button type="button" class="buy" data-hub="'+r.key+'"></button></div>').join('');
+  cardEl.querySelector('h2').textContent=info.h;cardEl.querySelector('p').textContent=info.p;
+  cardEl.querySelectorAll('.row').forEach((el,k)=>{const r=info.rows[k];el.querySelector('.n').textContent=r.name;el.querySelector('.d').textContent=r.d;
+    const b=el.querySelector('button');b.textContent=r.built?'Siap':rm(hubCost(r.type,r.i));b.dataset.cost=r.built?'-1':hubCost(r.type,r.i);});
+  cardEl.hidden=false;refreshCard();
+}
+const LOT_TEXT={busGate:'Tapak kosong untuk platform bas. Lebih banyak platform bermakna lebih banyak bas boleh menunggu serentak.',
+  airport:'Tanah lapang di belakang stesen. Bina landasan dan bangunan lapangan terbang untuk mula membeli kapal terbang.',
+  planeGate:'Tapak untuk pintu berlepas baharu. Setiap pintu memuatkan satu kapal terbang.',
+  term:'Besarkan bangunan stesen supaya lebih ramai penumpang boleh menunggu.'};
+function renderLot(id){
+  cardMode={kind:'lot',id};
+  const u=els[id].u;
+  cardEl.innerHTML='<button type="button" class="x" data-close aria-label="Tutup">✕</button><h2></h2><p></p><div class="row"><div><div class="n"></div><div class="d"></div></div><button type="button" class="buy" data-buy="'+id+'"></button></div>';
+  cardEl.querySelector('h2').textContent=u.n();cardEl.querySelector('p').textContent=LOT_TEXT[id]||'';
+  cardEl.querySelector('.row .n').textContent='Masa membina: '+BUILD_TIME[id]()+' saat';
+  cardEl.querySelector('.row .d').textContent=u.d();
+  cardEl.hidden=false;refreshCard();
+}
+function refreshCard(){
+  if(cardEl.hidden)return;
+  cardEl.querySelectorAll('button[data-hub]').forEach(b=>{const k=+b.dataset.cost;b.disabled=k<0||S.money<k;});
+  const b=cardEl.querySelector('button[data-buy]');
+  if(b){const id=b.dataset.buy,u=els[id].u,bd=building(id);
+    if(bd){b.textContent='Dibina '+mmss(bd.end-Date.now());b.disabled=true;}
+    else{b.textContent='Bina · '+rm(u.c());b.disabled=!canBuy(u);}}
+}
+cardEl.addEventListener('click',e=>{
+  if(e.target.closest('[data-close]')){cardEl.hidden=true;return;}
+  const bb=e.target.closest('button[data-buy]');
+  if(bb&&!bb.disabled){buyItem(els[bb.dataset.buy].u);cardEl.hidden=true;return;}
+  const b=e.target.closest('button[data-hub]');if(!b||b.disabled)return;
+  const k=+b.dataset.cost;if(S.money<k||k<0)return;S.money-=k;S.hubs[b.dataset.hub]=true;
+  const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,'Hab baharu!','#ffc23d','map');save();renderCity();renderPanel();});
+
+/* ---------- input: tap, drag to pan, pinch / wheel to zoom ---------- */
+const ray=window.THREE?new THREE.Raycaster():null;
+function handleTap(x,y){
+  hideHint();
+  if(view==='map'){
+    const px=(x-MX.ox)/MX.m, py=(y-MX.oy)/MX.m, K=1/MX.m;
+    let best=null,bd=Math.max(22,34*K);
+    for(const id in CITIES){const c=CITIES[id],d=Math.min(Math.hypot(c.x-px,c.y-py),Math.hypot(c.x-px,c.y-12-py));if(d<bd){bd=d;best=id;}}
+    if(best){selCity=best;renderCity();}else cardEl.hidden=true;
+    return;
+  }
+  if(!three)return;
+  for(const p of pinsScr)if(Math.hypot(p.x-x,p.y-y)<30){renderLot(p.id);return;}
+  const tapV=v=>{if(v.load>0)depart(v);else{const p=pos(v),s=toScreenW(p.x,4,p.z);floatText(s.x,s.y,'Tiada penumpang','#ffc23d');}};
+  ray.setFromCamera({x:x/W*2-1,y:-(y/H*2-1)},three.camera);
+  for(const h of ray.intersectObjects(three.vehG.children,true)){const v=h.object.userData.v;if(v&&v.state==='load'){tapV(v);return;}}
+  let best=null,bd=36;
+  for(const v of V){if(v.state!=='load')continue;const p=pos(v),s=toScreenW(p.x,1.5,p.z),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=v;}}
+  if(best){tapV(best);return;}
+  if(ray.intersectObjects([...three.houseHit,...(three.airHit||[])],false).length){addPax(1);floatText(x,y,'+1','#ffffff');return;}
+  cardEl.hidden=true;
+}
+function zoomBy(f){
+  if(view==='map'){const old=mapZoom;mapZoom=clamp(mapZoom*f,1,3.5);const r=mapZoom/old;mapPan.x*=r;mapPan.y*=r;}
+  else camZoom=clamp(camZoom*f,.55,2.6);
+}
+function panBy(dx,dy){
+  if(view==='map'){mapPan.x+=dx;mapPan.y+=dy;return;}
+  if(!three)return;
+  const u=viewH()/H, s2=Math.SQRT1_2, elev=Math.sin(Math.atan2(ISO.y,Math.hypot(ISO.x,ISO.z)));
+  camT.x-=dx*u*s2; camT.z+=dx*u*s2;            // screen right = (1,0,-1)/√2
+  camT.x-=dy*u/elev*s2; camT.z-=dy*u/elev*s2;  // screen up on ground = (-1,0,-1)/√2
+}
+const ptrs=new Map();let tapStart=null,moved=false,pinchD=0;
+const local=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+cv.addEventListener('pointerdown',e=>{
+  const p=local(e);ptrs.set(e.pointerId,p);
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  if(ptrs.size===1){tapStart=p;moved=false;}else{moved=true;pinchD=0;}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return;
+  const prev=ptrs.get(e.pointerId),cur=local(e);ptrs.set(e.pointerId,cur);
+  if(ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinchD)zoomBy(d/pinchD);pinchD=d;return;}
+  if(tapStart&&Math.hypot(cur.x-tapStart.x,cur.y-tapStart.y)>8){moved=true;hideHint();}
+  if(moved)panBy(cur.x-prev.x,cur.y-prev.y);
+});
+const endPtr=e=>{
+  if(!ptrs.has(e.pointerId))return;
+  const p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
+  if(ptrs.size===0){if(e.type==='pointerup'&&!moved&&tapStart)handleTap(p.x,p.y);tapStart=null;pinchD=0;}
+  else pinchD=0;
+};
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY>0?1/1.1:1.1);},{passive:false});
+
+/* ---------- HUD, tabs, drawer ---------- */
+const tabT=document.getElementById('tabT'),tabM=document.getElementById('tabM'),glEl=document.getElementById('gl'),hint=document.getElementById('hint');
+let hintShown=true;
+function hideHint(){if(hintShown){hintShown=false;hint.style.opacity='0';}}
+function setView(v){view=v;tabT.setAttribute('aria-selected',v==='terminal');tabM.setAttribute('aria-selected',v==='map');
+  glEl.style.visibility=v==='terminal'?'visible':'hidden';cardEl.hidden=true;
+  hint.textContent=v==='terminal'?'Ketik pin + untuk membina · ketik stesen untuk panggil penumpang · seret & cubit':'Ketik bandar untuk bina hab · seret untuk gerak · cubit untuk zum';
+  hint.style.opacity='1';hintShown=true;}
+tabT.onclick=()=>setView('terminal');tabM.onclick=()=>setView('map');
+
+const drawer=document.getElementById('drawer'),scrim=document.getElementById('scrim'),menuBtn=document.getElementById('menuBtn');
+function setMenu(open){drawer.classList.toggle('on',open);scrim.classList.toggle('on',open);menuBtn.setAttribute('aria-expanded',open);
+  if(open){renderPanel();document.getElementById('closeMenu').focus();}else menuBtn.focus();}
+menuBtn.onclick=()=>setMenu(!drawer.classList.contains('on'));
+document.getElementById('closeMenu').onclick=()=>setMenu(false);
+scrim.onclick=()=>setMenu(false);
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawer.classList.contains('on'))setMenu(false);else cardEl.hidden=true;}
+  else if((e.key==='m'||e.key==='M')&&!e.target.closest('select,input'))setMenu(!drawer.classList.contains('on'));});
+
+const fsBtn=document.getElementById('fsBtn');
+if(!document.fullscreenEnabled)fsBtn.hidden=true;
+fsBtn.onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{fsBtn.hidden=true;});}}catch(_){fsBtn.hidden=true;}};
+
+/* ---------- shop ---------- */
+function addVehicle(type){
+  const n=type==='bus'?S.buses:S.planes;
+  S.vr[type][n-1]=type==='bus'?S.busRoute:S.airRoute;
+  V.push({type,gate:n-1,state:'away',t:0,dur:.2,load:0,hue:n-1,ri:S.vr[type][n-1]});
+}
+function unlockRoute(type){
+  const key=type==='bus'?'busRoute':'airRoute',prev=S[key];S[key]++;
+  S.vr[type]=S.vr[type].map(ri=>ri===prev?S[key]:ri);
+  const c=CITIES[ROUTES[type][S[key]].c];floatText(c.x,c.y-26,'Laluan dibuka!','#ffc23d','map');
+}
+const UP={
+  upTerminal:[
+    {id:'term',bk:'term',n:()=>'Naik taraf stesen (Tahap '+(S.term+1)+')',d:()=>'Ruang menunggu '+qCap()+' → '+(qCap()+15)+' setiap barisan',c:cost.term,buy:()=>startBuild('term')},
+    {id:'ads',n:()=>'Iklan & promosi',d:()=>rate().toFixed(2)+' → '+(rate()+.35).toFixed(2)+' penumpang/saat',c:cost.ads,buy:()=>S.ads++},
+  ],
+  upBus:[
+    {id:'bus',n:()=>'Beli bas',d:()=>S.buses>=S.busGates?'Bina platform dahulu':'Muatan '+BUS_CAP+' orang · ada '+S.buses,c:cost.bus,can:()=>S.buses<S.busGates,buy:()=>{S.buses++;addVehicle('bus');}},
+    {id:'busGate',bk:'busGate',n:()=>'Platform bas baharu',d:()=>S.busGates+' / 6 platform',c:cost.busGate,max:()=>S.busGates>=6,buy:()=>startBuild('busGate')},
+    {id:'busRoute',n:()=>S.busRoute<BUS_ROUTES.length-1?'Laluan ke '+CITIES[BUS_ROUTES[S.busRoute+1].c].n:'Semua laluan dibuka',d:()=>'Terjauh: '+CITIES[BUS_ROUTES[S.busRoute].c].n+' · '+rm(BUS_ROUTES[S.busRoute].fare)+'/tiket',c:()=>S.busRoute<BUS_ROUTES.length-1?BUS_ROUTES[S.busRoute+1].cost:0,max:()=>S.busRoute>=BUS_ROUTES.length-1,buy:()=>unlockRoute('bus')},
+  ],
+  upAir:[
+    {id:'airport',bk:'airport',n:()=>'Bina lapangan terbang',d:()=>'Landasan, bangunan dan satu pintu berlepas',c:cost.airport,max:()=>S.airport,buy:()=>startBuild('airport')},
+    {id:'plane',n:()=>'Beli kapal terbang',d:()=>!S.airport?'Perlu lapangan terbang':S.planes>=S.planeGates?'Bina pintu berlepas dahulu':'Muatan '+AIR_CAP+' orang · ada '+S.planes,c:cost.plane,can:()=>S.airport&&S.planes<S.planeGates,buy:()=>{S.planes++;addVehicle('air');}},
+    {id:'planeGate',bk:'planeGate',n:()=>'Pintu berlepas baharu',d:()=>S.planeGates+' / 4 pintu',c:cost.planeGate,can:()=>S.airport,max:()=>S.planeGates>=4,buy:()=>startBuild('planeGate')},
+    {id:'airRoute',n:()=>S.airRoute<AIR_ROUTES.length-1?'Penerbangan ke '+CITIES[AIR_ROUTES[S.airRoute+1].c].n:'Semua destinasi dibuka',d:()=>'Terjauh: '+CITIES[AIR_ROUTES[S.airRoute].c].n+' · '+rm(AIR_ROUTES[S.airRoute].fare)+'/tiket',c:()=>S.airRoute<AIR_ROUTES.length-1?AIR_ROUTES[S.airRoute+1].cost:0,can:()=>S.airport,max:()=>S.airRoute>=AIR_ROUTES.length-1,buy:()=>unlockRoute('air')},
+  ]};
+const canBuy=u=>!(u.max&&u.max())&&!(u.bk&&building(u.bk))&&(!u.can||u.can())&&S.money>=u.c();
+function buyItem(u){if(!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();}
+const els={};
+for(const box in UP){const host=document.getElementById(box);
+  for(const u of UP[box]){
+    const c=document.createElement('div');c.className='item panel';
+    c.innerHTML='<div class="n"></div><div class="d"></div><button type="button" class="buy" id="b-'+u.id+'"></button>';
+    host.appendChild(c);
+    const btn=c.querySelector('button');
+    btn.addEventListener('click',()=>buyItem(u));
+    els[u.id]={u,n:c.querySelector('.n'),d:c.querySelector('.d'),btn};
+  }}
+const fleetEl=document.getElementById('fleet');let fleetSig='';
+function buildFleet(){
+  if(!V.length){fleetEl.textContent='Tiada kenderaan.';return;}
+  fleetEl.innerHTML='';
+  V.forEach(v=>{
+    const row=document.createElement('div');row.className='fr';
+    const max=v.type==='bus'?S.busRoute:S.airRoute;
+    const opts=ROUTES[v.type].slice(0,max+1).map((r,i)=>'<option value="'+i+'">'+CITIES[r.c].n+' · '+rm(fareOf(v.type,i))+'</option>').join('');
+    row.innerHTML='<b>'+(v.type==='bus'?'Bas ':'Pesawat ')+(v.gate+1)+'</b><select id="sel-'+v.type+v.gate+'" aria-label="Laluan">'+opts+'</select><span class="st"></span>';
+    const sel=row.querySelector('select');sel.value=curRi(v);
+    sel.addEventListener('change',()=>{S.vr[v.type][v.gate]=+sel.value;save();});
+    fleetEl.appendChild(row);
+  });
+}
+function renderFleet(){
+  const sig=V.length+'|'+S.busRoute+'|'+S.airRoute+'|'+Object.keys(S.hubs).length;
+  if(sig!==fleetSig){fleetSig=sig;buildFleet();}
+  fleetEl.querySelectorAll('.fr').forEach((row,i)=>{const v=V[i];if(!v)return;
+    const dest=CITIES[ROUTES[v.type][v.state==='away'||v.state==='out'?v.ri:curRi(v)].c].n;
+    const st=v.state==='load'?'Menaikkan penumpang ('+v.load+')':v.state==='in'?'Tiba di stesen':v.state==='out'?'Berlepas ke '+dest:'Perjalanan '+dest+' · balik '+Math.max(0,Math.ceil(v.dur-v.t))+'s';
+    row.querySelector('.st').textContent=st;});
+}
+function renderPanel(){
+  const m=rm(S.money);
+  document.getElementById('money').textContent=m;document.getElementById('money2').textContent=m;
+  document.getElementById('rate').textContent=rate().toFixed(2)+'/s';
+  const g=GOALS[S.goal];
+  document.getElementById('goalTxt').textContent=g?g.t:'Semua sasaran tercapai!';
+  document.getElementById('goalRw').textContent=g&&g.r?'+'+rm(g.r):'';
+  refreshCard();
+  if(!drawer.classList.contains('on'))return;
+  document.getElementById('stats').textContent='Penumpang dihantar: '+S.total.toLocaleString('en-MY')+' · Terlepas: '+S.lost.toLocaleString('en-MY')+' · Hab: '+Object.keys(S.hubs).length+' · Datang: '+rate().toFixed(2)+'/saat';
+  for(const id in els){const {u,n,d,btn}=els[id];
+    n.textContent=u.n();d.textContent=u.d();
+    const done=u.max&&u.max(), bd=u.bk&&building(u.bk);
+    btn.textContent=done?'Selesai':bd?'Dibina '+mmss(bd.end-Date.now()):rm(u.c());
+    btn.disabled=!canBuy(u);}
+  renderFleet();
+}
+const rb=document.getElementById('reset');let armed=0;
+rb.addEventListener('click',()=>{if(!armed){armed=1;rb.textContent='Ketik lagi untuk padam kemajuan';rb.classList.add('armed');setTimeout(()=>{armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');},3000);return;}
+  S=fresh();makeVehicles();fleetSig='';save();armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');cardEl.hidden=true;renderPanel();});
+
+/* ---------- sizing & loop ---------- */
+function resize(){
+  W=Math.max(1,stage.clientWidth);H=Math.max(1,stage.clientHeight);DPR=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  if(three){three.renderer.setPixelRatio(DPR);three.renderer.setSize(W,H,false);}
+}
+three=initThree();
+if(three)buildStatic();
+resize();
+if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);else addEventListener('resize',resize);
+
+let last=performance.now(),acc=0,saveAcc=0;
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  update(dt);
+  if(view==='map')drawMap(now);
+  else{if(three)render3D(dt,now);drawOverlay(now);}
+  drawFloats();
+  acc+=dt;saveAcc+=dt;
+  if(acc>.25){acc=0;renderPanel();}
+  if(saveAcc>5){saveAcc=0;save();}
+  requestAnimationFrame(loop);}
+setView('terminal');renderPanel();requestAnimationFrame(loop);
+addEventListener('pagehide',save);
+</script>
+
+</html>
