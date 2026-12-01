@@ -27,8 +27,28 @@
   color-scheme:dark;
 }
 html,body{height:100%}
+@media (min-height:560px){html,body{overflow:hidden}}
+[hidden]{display:none!important}
 body{background:var(--board);color:var(--ink);font-family:var(--body);padding:0}
-.app{position:relative;width:100%;height:100%;min-height:max(560px,100vh);min-height:max(560px,100dvh);overflow:hidden;background:#9ad574}
+.lbseg{align-self:flex-start}
+.lb{display:flex;flex-direction:column;gap:2px;padding:6px 10px}
+.lbr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
+.lbr:last-child{border-bottom:0}
+.lbr.me{background:#ffffff12;border-radius:10px}
+.lbr .rk{font-family:var(--display);font-weight:700;font-size:1.05rem;text-align:center;color:var(--muted)}
+.lbr .nm{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbr .vl{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.lbr button{font-family:var(--display);font-weight:600;font-size:.85rem;border:0;border-radius:9px;padding:6px 10px;background:var(--sun);color:#3a2600;cursor:pointer;box-shadow:0 3px 0 var(--sun-dk);grid-row:1/3;grid-column:3}
+.lbr .rk{grid-row:1/3}
+.lbnote{font-size:.78rem;color:var(--muted);margin:0}
+.sw{display:flex;gap:8px;align-items:center;font-size:.85rem;cursor:pointer}
+.sw input{width:18px;height:18px;accent-color:var(--sun)}
+.nmIn{background:var(--board);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-family:var(--body);font-size:.9rem;width:100%}
+.visit{position:absolute;left:50%;bottom:var(--gb);transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:var(--glass);backdrop-filter:blur(6px);border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 5px 0 #0a2524;max-width:calc(100% - 24px)}
+.visit .lbl{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.visit b{font-family:var(--display);font-size:1.05rem;display:block;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.visit span{font-size:.75rem;color:var(--muted)}
+.app{position:relative;width:100%;height:100%;min-height:max(560px,100vh);min-height:max(560px,100dvh);overflow:hidden;overflow:clip;background:#9ad574}
 .stage{position:absolute;inset:0}
 #gl,#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #cv{touch-action:none;cursor:grab}
@@ -123,13 +143,30 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
       <button type="button" role="tab" id="tabM" aria-selected="false">Peta</button>
     </div>
     <button type="button" class="ibtn" id="fsBtn" aria-label="Skrin penuh" title="Skrin penuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button type="button" class="ibtn" id="boardBtn" aria-label="Papan pendahulu" title="Papan pendahulu">🏆</button>
     <button type="button" class="ibtn menu" id="menuBtn" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu</button>
   </div>
   <div class="hint" id="hint"></div>
 
   <div class="card" id="card" hidden></div>
+  <div class="visit" id="visitBar" hidden>
+    <div style="min-width:0"><div class="lbl">Melawat stesen</div><b id="visitName"></b><span id="visitInfo"></span></div>
+    <button type="button" class="ibtn menu" id="visitBack">Kembali</button>
+  </div>
 
   <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="board" aria-label="Papan pendahulu">
+    <div class="dh"><h2>🏆 Papan Pendahulu</h2><button type="button" class="x" id="closeBoard" aria-label="Tutup">✕</button></div>
+    <div class="dbody">
+      <div class="seg lbseg" role="tablist" aria-label="Susun mengikut">
+        <button type="button" role="tab" data-k="total" aria-selected="true">Penumpang</button>
+        <button type="button" role="tab" data-k="money" aria-selected="false">Duit</button>
+        <button type="button" role="tab" data-k="term" aria-selected="false">Tahap</button>
+      </div>
+      <div class="panel lb" id="lbList"></div>
+      <p class="lbnote">Hanya pemain yang memilih untuk dipaparkan akan muncul di sini. Hidupkan dalam Menu → Simpanan awan. Tekan <b>Lawat</b> untuk melihat stesen mereka (hanya lihat, tidak boleh ubah).</p>
+    </div>
+  </aside>
   <aside class="drawer" id="drawer" aria-label="Menu permainan">
     <div class="dh"><h2>Menu</h2><b id="money2">RM 0</b><button type="button" class="x" id="closeMenu" aria-label="Tutup menu">✕</button></div>
     <div class="dbody">
@@ -155,6 +192,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
         <li>Ketik bas atau kapal terbang yang sedang menunggu untuk berlepas segera.</li>
         <li>Seret untuk gerakkan paparan. Cubit atau guna roda tetikus untuk zum.</li>
         <li>Di Peta, ketik bandar untuk buka laluan dan bina terminal di sana. Tambang laluan itu naik ×1.5. Laluan dan terminal yang lebih jauh perlukan stesen anda naik tahap dahulu.</li>
+        <li>Tambang tiket ialah anggaran harga sebenar sehala dari KL (2025). Harga sebenar berubah ikut syarikat dan musim.</li>
         <li>Android: buka menu Chrome ⋮ → <b>Pasang aplikasi</b> (atau <i>Tambah ke skrin utama</i>) untuk pasang permainan ini.</li>
       </ul>
       <button class="reset" id="reset" type="button">Mula semula</button>
@@ -177,7 +215,7 @@ const CITIES={
   mlk:{n:'Melaka',...P(102.25,2.19)},
   ktn:{n:'Kuantan',...P(103.33,3.82)},
   jb:{n:'Johor Bahru',...P(103.76,1.6)},
-  sg:{n:'Singapura',...P(103.95,1.2)},
+  sg:{n:'Singapura',...P(103.84,1.34)},
   kt:{n:'Kuala Terengganu',...P(103.13,5.33)},
   kb:{n:'Kota Bharu',...P(102.24,6.13)},
   pg:{n:'Pulau Pinang',...P(100.33,5.41)},
@@ -196,40 +234,41 @@ const CITIES={
   bkk:{n:'Bangkok',...P(100.5,13.75)},
   tyo:{n:'Tokyo',x:870,y:30,off:true},
 };
-/* Index order is permanent (saves store indices): only ever append. lvl = station level needed to open. */
+/* Index order is permanent (saves store indices): only ever append. lvl = station level needed to open.
+   fare = approximate real one-way economy ticket from KL (RM, 2025); time scales with real distance. */
 const BUS_ROUTES=[
-  {c:'ipoh',fare:6,time:8,cost:0,lvl:1,via:['kl','ipoh'],hub:'Terminal Amanjaya'},
-  {c:'mlk',fare:10,time:10,cost:450,lvl:1,via:['kl','mlk'],hub:'Melaka Sentral'},
-  {c:'ktn',fare:15,time:12,cost:1600,lvl:2,via:['kl','ktn'],hub:'Terminal Kuantan Sentral'},
-  {c:'jb',fare:22,time:14,cost:4500,lvl:3,via:['kl','mlk','jb'],hub:'Terminal Larkin Sentral'},
-  {c:'sg',fare:32,time:16,cost:12000,lvl:4,via:['kl','mlk','jb','sg'],hub:'Terminal Queen Street'},
-  {c:'kt',fare:40,time:18,cost:22000,lvl:5,via:['kl','ktn','kt'],hub:'Terminal Bas MBKT'},
-  {c:'kb',fare:48,time:20,cost:38000,lvl:6,via:['kl','ktn','kt','kb'],hub:'Terminal Bas Kota Bharu'},
-  {c:'srb',fare:8,time:9,cost:250,lvl:1,via:['kl','srb'],hub:'Terminal One Seremban'},
-  {c:'pg',fare:14,time:12,cost:1200,lvl:2,via:['kl','ipoh','pg'],hub:'Penang Sentral'},
-  {c:'aor',fare:18,time:14,cost:2600,lvl:3,via:['kl','ipoh','pg','aor'],hub:'Terminal Shahab Perdana'},
-  {c:'kgr',fare:22,time:15,cost:5000,lvl:4,via:['kl','ipoh','pg','aor','kgr'],hub:'Terminal Bas Kangar'}];
+  {c:'ipoh',fare:28,time:9,cost:0,lvl:1,via:['kl','ipoh'],hub:'Terminal Amanjaya'},
+  {c:'mlk',fare:13,time:7,cost:1800,lvl:1,via:['kl','mlk'],hub:'Melaka Sentral'},
+  {c:'ktn',fare:25,time:11,cost:6400,lvl:2,via:['kl','ktn'],hub:'Terminal Kuantan Sentral'},
+  {c:'jb',fare:35,time:14,cost:18000,lvl:3,via:['kl','mlk','jb'],hub:'Terminal Larkin Sentral'},
+  {c:'sg',fare:50,time:16,cost:48000,lvl:4,via:['kl','mlk','jb','sg'],hub:'Terminal Queen Street'},
+  {c:'kt',fare:45,time:17,cost:88000,lvl:5,via:['kl','ktn','kt'],hub:'Terminal Bas MBKT'},
+  {c:'kb',fare:50,time:19,cost:152000,lvl:6,via:['kl','ktn','kt','kb'],hub:'Terminal Bas Kota Bharu'},
+  {c:'srb',fare:9,time:5,cost:1000,lvl:1,via:['kl','srb'],hub:'Terminal One Seremban'},
+  {c:'pg',fare:40,time:13,cost:4800,lvl:2,via:['kl','ipoh','pg'],hub:'Penang Sentral'},
+  {c:'aor',fare:45,time:15,cost:10400,lvl:3,via:['kl','ipoh','pg','aor'],hub:'Terminal Shahab Perdana'},
+  {c:'kgr',fare:50,time:16,cost:20000,lvl:4,via:['kl','ipoh','pg','aor','kgr'],hub:'Terminal Bas Kangar'}];
 const AIR_ROUTES=[
-  {c:'pg',fare:55,time:14,cost:0,lvl:1,hub:'Lapangan Terbang Antarabangsa Pulau Pinang'},
-  {c:'kk',fare:95,time:17,cost:6000,lvl:3,hub:'Lapangan Terbang Antarabangsa Kota Kinabalu'},
-  {c:'kch',fare:140,time:19,cost:16000,lvl:4,hub:'Lapangan Terbang Antarabangsa Kuching'},
-  {c:'bkk',fare:220,time:22,cost:42000,lvl:6,hub:'Lapangan Terbang Suvarnabhumi'},
-  {c:'tyo',fare:420,time:26,cost:110000,lvl:8,hub:'Lapangan Terbang Narita'},
-  {c:'lgk',fare:60,time:14,cost:3000,lvl:2,hub:'Lapangan Terbang Antarabangsa Langkawi'},
-  {c:'aor',fare:55,time:13,cost:2500,lvl:2,hub:'Lapangan Terbang Sultan Abdul Halim'},
-  {c:'ktn',fare:55,time:12,cost:2500,lvl:2,hub:'Lapangan Terbang Sultan Haji Ahmad Shah'},
-  {c:'jb',fare:60,time:13,cost:3500,lvl:2,hub:'Lapangan Terbang Antarabangsa Senai'},
-  {c:'kb',fare:70,time:15,cost:5000,lvl:3,hub:'Lapangan Terbang Sultan Ismail Petra'},
-  {c:'kt',fare:70,time:15,cost:5000,lvl:3,hub:'Lapangan Terbang Sultan Mahmud'},
-  {c:'lbu',fare:110,time:18,cost:9000,lvl:4,hub:'Lapangan Terbang Antarabangsa Labuan'},
-  {c:'sbw',fare:120,time:18,cost:11000,lvl:4,hub:'Lapangan Terbang Sibu'},
-  {c:'btu',fare:125,time:18,cost:12000,lvl:4,hub:'Lapangan Terbang Bintulu'},
-  {c:'myy',fare:130,time:19,cost:14000,lvl:4,hub:'Lapangan Terbang Miri'},
-  {c:'sdk',fare:150,time:20,cost:20000,lvl:5,hub:'Lapangan Terbang Sandakan'},
-  {c:'twu',fare:160,time:21,cost:24000,lvl:5,hub:'Lapangan Terbang Tawau'}];
+  {c:'pg',fare:129,time:10,cost:0,lvl:1,hub:'Lapangan Terbang Antarabangsa Pulau Pinang'},
+  {c:'kk',fare:289,time:22,cost:24000,lvl:3,hub:'Lapangan Terbang Antarabangsa Kota Kinabalu'},
+  {c:'kch',fare:239,time:18,cost:64000,lvl:4,hub:'Lapangan Terbang Antarabangsa Kuching'},
+  {c:'bkk',fare:349,time:20,cost:168000,lvl:6,hub:'Lapangan Terbang Suvarnabhumi'},
+  {c:'tyo',fare:1599,time:45,cost:440000,lvl:8,hub:'Lapangan Terbang Narita'},
+  {c:'lgk',fare:149,time:11,cost:12000,lvl:2,hub:'Lapangan Terbang Antarabangsa Langkawi'},
+  {c:'aor',fare:119,time:10,cost:10000,lvl:2,hub:'Lapangan Terbang Sultan Abdul Halim'},
+  {c:'ktn',fare:139,time:9,cost:10000,lvl:2,hub:'Lapangan Terbang Sultan Haji Ahmad Shah'},
+  {c:'jb',fare:99,time:9,cost:14000,lvl:2,hub:'Lapangan Terbang Antarabangsa Senai'},
+  {c:'kb',fare:139,time:11,cost:20000,lvl:3,hub:'Lapangan Terbang Sultan Ismail Petra'},
+  {c:'kt',fare:139,time:10,cost:20000,lvl:3,hub:'Lapangan Terbang Sultan Mahmud'},
+  {c:'lbu',fare:259,time:23,cost:36000,lvl:4,hub:'Lapangan Terbang Antarabangsa Labuan'},
+  {c:'sbw',fare:229,time:20,cost:44000,lvl:4,hub:'Lapangan Terbang Sibu'},
+  {c:'btu',fare:239,time:21,cost:48000,lvl:4,hub:'Lapangan Terbang Bintulu'},
+  {c:'myy',fare:259,time:23,cost:56000,lvl:4,hub:'Lapangan Terbang Miri'},
+  {c:'sdk',fare:299,time:25,cost:80000,lvl:5,hub:'Lapangan Terbang Sandakan'},
+  {c:'twu',fare:299,time:25,cost:96000,lvl:5,hub:'Lapangan Terbang Tawau'}];
 const ROUTES={bus:BUS_ROUTES,air:AIR_ROUTES};
 const BUS_CAP=20, AIR_CAP=60, HUB_BONUS=1.5;
-const hubCost=(type,i)=>type==='bus'?Math.round(300+ROUTES.bus[i].fare*70):Math.round(2000+ROUTES.air[i].fare*90);
+const hubCost=(type,i)=>type==='bus'?Math.round(1200+ROUTES.bus[i].fare*90):Math.round(8000+ROUTES.air[i].fare*110);
 const hubLvl=(type,i)=>ROUTES[type][i].lvl+(type==='bus'?1:2);   // building a hub there needs a bigger home station
 const hubName=(type,i)=>ROUTES[type][i].hub||((type==='bus'?'Hentian Bas ':'Lapangan Terbang ')+CITIES[ROUTES[type][i].c].n);
 const isOpen=(s,type,i)=>!!(s.open&&s.open[type]&&s.open[type].includes(i));
@@ -238,23 +277,24 @@ const openList=type=>S.open[type].filter(i=>ROUTES[type][i]).sort((a,b)=>ROUTES[
 const bestOpen=type=>{const l=openList(type);return l.length?l[l.length-1]:0;};
 
 const GOALS=[
-  {t:'Kumpul RM 300',ok:s=>s.money>=300,r:100},
-  {t:'Beli bas kedua',ok:s=>s.buses>=2,r:150},
-  {t:'Bina platform bas ketiga',ok:s=>s.busGates>=3,r:200},
-  {t:'Buka laluan bas ke Melaka',ok:s=>isOpen(s,'bus',1),r:250},
-  {t:'Bina hentian bas di bandar lain (Peta)',ok:s=>Object.keys(s.hubs).some(k=>k.startsWith('bus')),r:300},
-  {t:'Bina lapangan terbang',ok:s=>s.airport,r:600},
-  {t:'Beli kapal terbang pertama',ok:s=>s.planes>=1,r:1000},
-  {t:'Naik taraf stesen ke Tahap 4',ok:s=>s.term>=4,r:1500},
-  {t:'Hantar 1,000 penumpang',ok:s=>s.total>=1000,r:2500},
-  {t:'Terbang ke Kota Kinabalu',ok:s=>isOpen(s,'air',1),r:4000},
-  {t:'Bina 5 hab di seluruh peta',ok:s=>Object.keys(s.hubs).length>=5,r:10000},
-  {t:'Miliki 4 kapal terbang',ok:s=>s.planes>=4,r:15000},
-  {t:'Buka semua laluan bas di Semenanjung',ok:s=>s.open&&BUS_ROUTES.every((r,i)=>r.c==='sg'||isOpen(s,'bus',i)),r:30000},
-  {t:'Terbang ke Tokyo',ok:s=>isOpen(s,'air',4),r:60000},
-  {t:'Jadi jutawan: RM 1,000,000',ok:s=>s.money>=1e6,r:0}];
+  {t:'Kumpul RM 1,200',ok:s=>s.money>=1200,r:400},
+  {t:'Beli bas kedua',ok:s=>s.buses>=2,r:600},
+  {t:'Bina platform bas ketiga',ok:s=>s.busGates>=3,r:800},
+  {t:'Buka laluan bas ke Melaka',ok:s=>isOpen(s,'bus',1),r:1000},
+  {t:'Bina hentian bas di bandar lain (Peta)',ok:s=>Object.keys(s.hubs).some(k=>k.startsWith('bus')),r:1200},
+  {t:'Bina lapangan terbang',ok:s=>s.airport,r:2400},
+  {t:'Beli kapal terbang pertama',ok:s=>s.planes>=1,r:4000},
+  {t:'Naik taraf stesen ke Tahap 4',ok:s=>s.term>=4,r:6000},
+  {t:'Hantar 1,000 penumpang',ok:s=>s.total>=1000,r:10000},
+  {t:'Terbang ke Kota Kinabalu',ok:s=>isOpen(s,'air',1),r:16000},
+  {t:'Bina 5 hab di seluruh peta',ok:s=>Object.keys(s.hubs).length>=5,r:40000},
+  {t:'Miliki 4 kapal terbang',ok:s=>s.planes>=4,r:60000},
+  {t:'Buka semua laluan bas di Semenanjung',ok:s=>s.open&&BUS_ROUTES.every((r,i)=>r.c==='sg'||isOpen(s,'bus',i)),r:120000},
+  {t:'Terbang ke Tokyo',ok:s=>isOpen(s,'air',4),r:240000},
+  {t:'Jadi jutawan: RM 1,000,000',ok:s=>s.money>=1e6,r:0},
+  {t:'Jutawan sebenar: RM 10,000,000',ok:s=>s.money>=1e7,r:0}];
 
-const fresh=()=>({money:150,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
+const fresh=()=>({money:600,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
 let S=fresh();
 /* local save is signed so hand-edits in the browser's storage are rejected */
 const SALT='hab-impian|v2|9w2mul|kampung';
@@ -273,6 +313,7 @@ function normalizeS(){
   if(!S.vr||!S.vr.bus)S.vr={bus:[],air:[]};
   if(!S.vr.air)S.vr.air=[];
   if(!S.hubs)S.hubs={};
+  if(!S.pub||typeof S.pub!=='object')S.pub={on:false,name:''};
   if(!Array.isArray(S.build))S.build=[];
   // older saves unlocked routes in a fixed sequence (busRoute/airRoute); convert to an explicit open list
   const seq=n=>Array.from({length:(n|0)+1},(_,i)=>i);
@@ -285,18 +326,22 @@ function normalizeS(){
   for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null||!isOpen(S,'air',S.vr.air[i]))S.vr.air[i]=bestOpen('air');
 }
 normalizeS();
-const save=()=>{try{const d=JSON.stringify(S);localStorage.setItem('habImpian1',JSON.stringify({d,s:cyrb53(d+SALT)}));localStorage.setItem('habImpianSig','1');}catch(e){}};
+let visiting=null,myS=null;            // while visiting another player, S holds their copy and myS holds ours
+const own=()=>visiting?myS:S;
+if(!S.pub)S.pub={on:false,name:''};
+const save=()=>{try{const d=JSON.stringify(own());localStorage.setItem('habImpian1',JSON.stringify({d,s:cyrb53(d+SALT)}));localStorage.setItem('habImpianSig','1');}catch(e){}};
 
 const qCap=()=>15+15*S.term;
 const rate=()=>0.45+0.35*S.ads;
 const cost={
-  bus:()=>Math.round(140*Math.pow(1.6,S.buses-1)),
-  busGate:()=>Math.round(350*Math.pow(2.1,S.busGates-2)),
-  airport:()=>1200,
-  plane:()=>Math.round(2200*Math.pow(1.75,S.planes)),
-  planeGate:()=>Math.round(3000*Math.pow(2.2,S.planeGates-1)),
-  term:()=>Math.round(180*Math.pow(1.75,S.term-1)),
-  ads:()=>Math.round(120*Math.pow(1.55,S.ads-1)),
+  // scaled ×4 to match real-world ticket prices
+  bus:()=>Math.round(560*Math.pow(1.6,S.buses-1)),
+  busGate:()=>Math.round(1400*Math.pow(2.1,S.busGates-2)),
+  airport:()=>4800,
+  plane:()=>Math.round(8800*Math.pow(1.75,S.planes)),
+  planeGate:()=>Math.round(12000*Math.pow(2.2,S.planeGates-1)),
+  term:()=>Math.round(720*Math.pow(1.75,S.term-1)),
+  ads:()=>Math.round(480*Math.pow(1.55,S.ads-1)),
 };
 const rm=n=>'RM '+Math.floor(n).toLocaleString('en-MY');
 const fareOf=(type,i)=>ROUTES[type][i].fare*(S.hubs[type+':'+ROUTES[type][i].c]?HUB_BONUS:1);
@@ -679,6 +724,7 @@ function plusPin(x,y,ok,label,t){
 let pinsScr=[];
 function lotList(){
   const L=[];
+  if(visiting)return L;
   if(S.busGates<6)L.push({id:'busGate',x:BAY_X(S.busGates),y:1.2,z:BAY_Z-1,label:'Platform baharu'});
   if(!S.airport)L.push({id:'airport',x:-8,y:1.2,z:-15,label:'Lapangan terbang'});
   else if(S.planeGates<4)L.push({id:'planeGate',x:GATE_X(S.planeGates),y:1.2,z:GATE_Z,label:'Pintu berlepas'});
@@ -733,44 +779,139 @@ function pointAt(path,q){
   for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const f=seg[i]?Math.min(1,d/seg[i]):0,A=pts[i],B=pts[i+1];
     return{x:lerp(A.x,B.x,f),y:lerp(A.y,B.y,f),ang:Math.atan2(B.y-A.y,B.x-A.x)};}d-=seg[i];}
 }
+/* ---- illustrated map: coastlines (lon,lat), borders, relief; drawn once into a cached canvas ---- */
 const LAND=[
-  [[97,16],[98.2,13.5],[98.6,11.5],[98.5,9.5],[98.3,8.2],[99,7.6],[99.7,6.8],[100.1,6.5],[100.4,5.5],[100.6,4.8],[101,3.7],[101.3,3],[102,2.3],[103,1.6],[103.5,1.35],[104.3,1.4],[104,2.3],[103.4,3],[103.4,4],[103,5.3],[102.2,6.2],[101.5,6.8],[100.4,7.3],[100.2,8.4],[99.9,9.3],[99.3,10.5],[99.6,12],[100,13.4],[100.6,13.5],[100.9,12.7],[101.5,12.6],[102.3,12.1],[103,11.2],[104.5,10.4],[105,9],[106.5,10],[108,11.2],[109.3,12.5],[109.3,14],[108.8,16]],
-  [[94,6],[97.5,5.3],[98.7,3.9],[100.4,2.3],[101.5,1.7],[103.5,.4],[104.4,-1],[106.5,-3],[102,-5],[95,1.5]],
-  [[109,1.8],[109.6,2.1],[111,2.7],[113,3.3],[114.5,4.6],[115.5,5.2],[116.5,6.6],[117.2,7.1],[117.7,6.1],[119.3,5.3],[118,4.3],[117.9,1],[116.5,-1.5],[114,-3.5],[111,-3],[110,-1.5],[109,.5]],
-  [[118,13],[119.5,11],[121.5,9.5],[122,13],[121,16],[119,16]],
-  [[99.64,6.44],[99.9,6.43],[99.93,6.24],[99.66,6.2]],          // Langkawi
-  [[100.18,5.49],[100.33,5.5],[100.34,5.26],[100.19,5.27]],      // Pulau Pinang
-  [[115.16,5.37],[115.31,5.36],[115.3,5.21],[115.16,5.22]],      // Labuan
+  // mainland SE Asia + Peninsular Malaysia
+  [[97,16],[97.6,15],[98.2,13.8],[98.6,12.2],[98.6,10.8],[98.3,9.6],[98.3,8.4],[98.6,8],[99.1,7.6],[99.6,7.1],[100,6.6],[100.15,6.45],[100.35,6.05],[100.38,5.7],[100.43,5.3],[100.55,4.9],[100.65,4.45],[100.75,4],[101,3.6],[101.3,3],[101.45,2.75],[101.85,2.4],[102.25,2.15],[102.6,1.95],[103,1.7],[103.4,1.5],[103.65,1.47],[103.95,1.47],[104.25,1.38],[104.2,1.7],[103.95,2.3],[103.75,2.7],[103.45,3.2],[103.4,3.8],[103.45,4.3],[103.4,4.75],[103.2,5.25],[102.95,5.6],[102.6,5.85],[102.3,6.15],[102,6.25],[101.7,6.55],[101.3,6.9],[100.8,7.25],[100.45,7.5],[100.3,8],[100.2,8.5],[99.95,9.2],[99.25,9.6],[99.2,10.3],[99.4,10.9],[99.55,11.6],[99.9,12.5],[99.95,13.2],[100.25,13.5],[100.6,13.45],[100.9,13.3],[100.95,12.7],[101.4,12.65],[102,12.3],[102.6,11.8],[103.1,11],[103.6,10.5],[104.4,10.4],[104.8,9.9],[105,8.7],[105.6,9],[106.4,9.6],[106.8,10.4],[107.6,10.6],[108.6,11.2],[109.2,11.8],[109.3,12.8],[109.3,13.8],[109,15],[108.5,16]],
+  // Sumatera
+  [[95.2,5.6],[95.6,5.6],[96.6,5.2],[97.5,5.25],[98.3,4.3],[99,3.6],[99.9,2.9],[100.4,2.25],[101,2],[101.5,1.65],[102.2,1.4],[102.6,1],[103.4,.6],[103.8,0],[104.4,-.8],[104.9,-2.2],[105.8,-3],[106,-5.9],[104.6,-5.9],[103,-4.6],[101.6,-3.2],[100.6,-1.6],[99.8,0],[99,1],[98.6,1.8],[97.6,2.9],[96.8,3.8],[95.9,4.6]],
+  // Borneo
+  [[108.9,1.6],[109.4,1.9],[110,1.7],[110.4,1.75],[111,1.6],[111.3,2.2],[111.6,2.7],[112.2,2.9],[113,3.2],[113.6,3.9],[114,4.5],[114.6,4.7],[115,5],[115.4,5.3],[115.6,5.6],[116.1,6],[116.6,6.6],[116.8,7],[117.3,6.9],[117.7,6.4],[118.1,6],[118.4,5.8],[119.3,5.3],[119,5],[118.5,4.6],[118.1,4.4],[117.7,4.2],[117.6,3.4],[117.5,2.5],[118,1],[117.8,.6],[117.4,-.2],[116.9,-1],[116.5,-2.6],[116,-3.6],[114.6,-4],[113,-3.2],[111.8,-3.4],[110.4,-2.9],[110,-1.8],[109.3,-.9],[109,.4],[108.9,1]],
+  [[117.2,8.4],[117.8,8.6],[118.8,9.6],[119.6,10.6],[119.4,11],[118.6,10],[117.6,9]],             // Palawan
+  [[120,16.5],[120.6,14.8],[120.9,13.8],[122.5,13],[122.5,16.5]],                                // Filipina
+  [[103.62,1.42],[103.95,1.43],[104.03,1.33],[103.85,1.25],[103.65,1.3]],                         // Singapura
+  [[104.35,1.15],[104.65,1.15],[104.6,.85],[104.35,.9]],[[103.95,1.18],[104.15,1.18],[104.1,1],[103.95,1.03]], // Bintan, Batam
+  [[99.64,6.44],[99.9,6.43],[99.93,6.24],[99.66,6.2]],                                           // Langkawi
+  [[100.18,5.49],[100.33,5.5],[100.34,5.26],[100.19,5.27]],                                      // Pulau Pinang
+  [[115.16,5.37],[115.31,5.36],[115.3,5.21],[115.16,5.22]],                                      // Labuan
+  [[104.1,2.88],[104.21,2.86],[104.2,2.7],[104.11,2.72]],                                        // Tioman
+  [[102.98,5.83],[103.05,5.83],[103.04,5.75],[102.98,5.76]],                                     // Redang
 ];
-function landPath(poly,dx,dy){ctx.beginPath();poly.forEach(([lo,la],i)=>{const p=P(lo,la);i?ctx.lineTo(p.x+dx,p.y+dy):ctx.moveTo(p.x+dx,p.y+dy);});ctx.closePath();}
-function drawMapPin(c,isHome,open,s){
+const BORDERS=[
+  [[100.1,6.68],[100.4,6.55],[100.8,6.4],[101.1,5.85],[101.3,5.8],[101.6,5.9],[101.85,5.75],[102.1,6.22]],   // Malaysia–Thailand
+  [[109.6,1.95],[110.5,1.05],[111.5,1.0],[112.5,1.5],[113.5,1.3],[114.5,2.1],[115,3],[115.6,4.2],[116.2,4.4],[117.6,4.15]], // Malaysia–Kalimantan
+  [[115.6,4.2],[115.3,4.6],[115.0,4.9]],                                                         // Brunei (approx.)
+];
+const MOUNTAINS=[[101.35,5.4,1],[101.45,4.9,1.1],[101.6,4.4,1.2],[101.75,3.8,1],[102.3,4.65,1.2],[102.9,4.0,.8],
+  [116.55,6.08,1.8,1],[114.6,3.1,1.1],[115.5,3.6,1.2],[113.7,2.3,1],[112.7,1.9,.9],[116.2,5.2,1],
+  [98.9,3.1,1],[99.6,2.1,1.1],[100.3,.9,1.1],[99.1,9.5,.9],[98.9,12,.9]];
+const REGION_LABELS=[['THAILAND',100.2,14.4,15],['SEMENANJUNG',101.9,4.3,12],['MALAYSIA',101.9,3.8,12],['SUMATERA',100.2,.4,14],
+  ['SARAWAK',112.5,2.5,13],['SABAH',117,5.2,12],['KALIMANTAN',114,.8,14],['KEMBOJA',104.4,12.6,11],['VIETNAM',107.5,12.5,11]];
+const SEA_LABELS=[['Laut China Selatan',111,7.2,17],['Selat Melaka',99.4,3.4,12],['Teluk Siam',101.4,10.2,13],['Laut Sulu',120.3,7.8,12],['Laut Andaman',97.6,9.8,11]];
+let landPaths=null,mapDeco=null,mapCache=null;
+const toPath=poly=>{const p=new Path2D();poly.forEach(([lo,la],i)=>{const q=P(lo,la);i?p.lineTo(q.x,q.y):p.moveTo(q.x,q.y);});p.closePath();return p;};
+function getLandPaths(){return landPaths||(landPaths=LAND.map(toPath));}
+function getMapDeco(){
+  if(mapDeco)return mapDeco;
+  const sc=document.createElement('canvas').getContext('2d'),paths=getLandPaths();
+  const inLand=(x,y)=>paths.some(p=>sc.isPointInPath(p,x,y));
+  let s=20251201;const r=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};
+  const nearCity=(x,y)=>Object.values(CITIES).some(c=>Math.hypot(c.x-x,c.y-y)<11);
+  const trees=[],waves=[];
+  for(let i=0;i<6000&&trees.length<620;i++){const x=-180+r()*1250,y=-80+r()*700;
+    if(inLand(x,y)&&inLand(x+7,y)&&inLand(x-7,y)&&inLand(x,y+7)&&inLand(x,y-7)&&!nearCity(x,y))trees.push([x,y,.7+r()*.6,r()]);}
+  for(let i=0;i<3000&&waves.length<110;i++){const x=-180+r()*1250,y=-80+r()*700;
+    if(!inLand(x,y)&&!inLand(x+24,y)&&!inLand(x-24,y)&&!inLand(x,y+20)&&!inLand(x,y-20))waves.push([x,y,.8+r()*.5]);}
+  return mapDeco={trees,waves};
+}
+const MC={X0:-200,Y0:-200,WW:1300,HH:940};
+function drawMapStatic(g){
+  const paths=getLandPaths(),deco=getMapDeco();
+  const sea=g.createLinearGradient(0,MC.Y0,0,MC.Y0+MC.HH);sea.addColorStop(0,'#94d6ec');sea.addColorStop(1,'#5eb0d6');
+  g.fillStyle=sea;g.fillRect(MC.X0,MC.Y0,MC.WW,MC.HH);
+  // gentle wave marks
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.3;g.lineCap='round';
+  for(const [x,y,k] of deco.waves){g.beginPath();g.arc(x-4*k,y,4*k,Math.PI*1.15,Math.PI*1.85);g.moveTo(x+4*k+4*k*Math.cos(Math.PI*1.15),y+4*k*Math.sin(Math.PI*1.15));g.arc(x+4*k,y,4*k,Math.PI*1.15,Math.PI*1.85);g.stroke();}
+  // shallow water around every coast
+  g.lineJoin='round';
+  for(const p of paths){g.strokeStyle='rgba(186,235,246,.55)';g.lineWidth=18;g.stroke(p);}
+  for(const p of paths){g.strokeStyle='rgba(222,247,252,.85)';g.lineWidth=7;g.stroke(p);}
+  // raised land: sandy cliff, grass top, beach rim
+  g.save();g.translate(0,5);for(const p of paths){g.fillStyle='#d3b77d';g.fill(p);}g.restore();
+  for(const p of paths){g.fillStyle='#a9de86';g.fill(p);}
+  g.save();for(const p of paths)g.clip(p);
+  for(const [x,y,k,v] of deco.trees){if(v<.55)continue;g.fillStyle='rgba(120,190,95,.35)';g.beginPath();g.arc(x,y,9*k,0,7);g.fill();}
+  g.restore();
+  for(const p of paths){g.strokeStyle='#f5e7bf';g.lineWidth=2.6;g.stroke(p);}
+  // borders
+  g.save();g.setLineDash([5,4]);g.strokeStyle='rgba(90,120,80,.55)';g.lineWidth=1.4;
+  for(const b of BORDERS){g.beginPath();b.forEach(([lo,la],i)=>{const q=P(lo,la);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);});g.stroke();}
+  g.restore();
+  // hills & mountains
+  for(const [lo,la,sz,snow] of MOUNTAINS){const q=P(lo,la),w=11*sz,h=13*sz;
+    g.fillStyle='rgba(0,0,0,.12)';g.beginPath();g.ellipse(q.x+3,q.y+1,w,3*sz,0,0,7);g.fill();
+    g.fillStyle='#8fbf6a';g.beginPath();g.moveTo(q.x-w,q.y);g.lineTo(q.x,q.y-h);g.lineTo(q.x+w,q.y);g.closePath();g.fill();
+    g.fillStyle='#74a656';g.beginPath();g.moveTo(q.x,q.y-h);g.lineTo(q.x+w,q.y);g.lineTo(q.x+w*.15,q.y);g.closePath();g.fill();
+    if(snow){g.fillStyle='#ffffff';g.beginPath();g.moveTo(q.x-w*.32,q.y-h*.68);g.lineTo(q.x,q.y-h);g.lineTo(q.x+w*.32,q.y-h*.68);g.lineTo(q.x+w*.1,q.y-h*.74);g.lineTo(q.x-w*.08,q.y-h*.66);g.closePath();g.fill();}}
+  // little trees
+  for(const [x,y,k,v] of deco.trees){if(v>=.55)continue;
+    g.fillStyle='rgba(0,0,0,.14)';g.beginPath();g.ellipse(x+1.5*k,y+3*k,3.4*k,1.4*k,0,0,7);g.fill();
+    g.fillStyle='#8a5a35';g.fillRect(x-.5*k,y,1*k,3*k);
+    g.fillStyle=v<.25?'#4caf50':'#5cbf5f';g.beginPath();g.arc(x,y-.5*k,3.4*k,0,7);g.fill();
+    g.fillStyle='rgba(255,255,255,.25)';g.beginPath();g.arc(x-1.1*k,y-1.6*k,1.3*k,0,7);g.fill();}
+  // names
+  g.textAlign='center';g.textBaseline='middle';
+  const spaced=(txt,x,y,ls)=>{if('letterSpacing' in g){g.letterSpacing=ls+'px';g.fillText(txt,x,y);g.letterSpacing='0px';}else g.fillText(txt,x,y);};
+  for(const [t,lo,la,fs] of REGION_LABELS){const q=P(lo,la);g.font='700 '+fs+'px Fredoka, sans-serif';g.fillStyle='rgba(54,110,48,.55)';spaced(t,q.x,q.y,fs*.35);}
+  for(const [t,lo,la,fs] of SEA_LABELS){const q=P(lo,la);g.font='italic 600 '+fs+'px Nunito, sans-serif';g.fillStyle='rgba(255,255,255,.75)';spaced(t,q.x,q.y,fs*.12);}
+  // compass rose (U = utara)
+  const cx=838,cy=470;
+  g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.arc(cx,cy,26,0,7);g.fill();
+  g.strokeStyle='#123c3a';g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,22,0,7);g.stroke();
+  g.fillStyle='#e8553e';g.beginPath();g.moveTo(cx,cy-20);g.lineTo(cx+6,cy);g.lineTo(cx-6,cy);g.closePath();g.fill();
+  g.fillStyle='#123c3a';g.beginPath();g.moveTo(cx,cy+20);g.lineTo(cx+6,cy);g.lineTo(cx-6,cy);g.closePath();g.fill();
+  g.font='800 9px Nunito, sans-serif';g.fillStyle='#123c3a';g.fillText('U',cx,cy-31);
+  g.textBaseline='alphabetic';
+}
+function getMapCache(need){
+  const steps=[.75,1,1.5,2,2.5],s=steps.find(v=>v>=need)||steps[steps.length-1];
+  if(mapCache&&mapCache.s===s)return mapCache;
+  const c=document.createElement('canvas');c.width=Math.ceil(MC.WW*s);c.height=Math.ceil(MC.HH*s);
+  const g=c.getContext('2d');g.setTransform(s,0,0,s,-MC.X0*s,-MC.Y0*s);drawMapStatic(g);
+  return mapCache={c,s};
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapCache=null;});
+function drawMapPin(c,isHome,open,s,sel){
   ctx.save();ctx.translate(c.x,c.y);ctx.scale(s,s);
-  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(2,2,isHome?13:8,isHome?4.5:3.2,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(1.5,1,isHome?13:6,isHome?4.5:2.4,0,0,7);ctx.fill();
   if(isHome){
-    ctx.fillStyle='#f6e7c8';rr(-9,-12,18,12,2);ctx.fill();
-    ctx.fillStyle='#d9643a';ctx.beginPath();ctx.moveTo(-12,-12);ctx.lineTo(0,-22);ctx.lineTo(12,-12);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#6b3f1f';ctx.fillRect(-2,-7,4,7);
+    ctx.fillStyle='#ffc23d';ctx.beginPath();ctx.arc(0,-13,15,0,7);ctx.fill();
+    ctx.fillStyle='#f6e7c8';rr(-8,-14,16,11,2);ctx.fill();
+    ctx.fillStyle='#d9643a';ctx.beginPath();ctx.moveTo(-11,-13);ctx.lineTo(0,-22);ctx.lineTo(11,-13);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#6b3f1f';ctx.fillRect(-2,-9,4,6);
   } else {
-    ctx.fillStyle=open?'#ffffff':'#d6dfd9';ctx.beginPath();ctx.arc(0,-12,6.5,0,7);ctx.fill();
-    ctx.beginPath();ctx.moveTo(-5,-9);ctx.lineTo(0,0);ctx.lineTo(5,-9);ctx.closePath();ctx.fill();
-    ctx.fillStyle=open?'#e8553e':'#8fa39b';ctx.beginPath();ctx.arc(0,-12,3.4,0,7);ctx.fill();
+    const col=open?'#e8553e':'#9db3ab';
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,-14,sel?8.5:7,Math.PI*.8,Math.PI*2.2);ctx.lineTo(0,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(0,-14,sel?4.6:3.8,0,7);ctx.fill();
   }
   ctx.restore();
+}
+function pill(txt,x,y,fs,fg,bg,alignLeft){
+  ctx.font='700 '+fs+'px Fredoka, sans-serif';
+  const w=ctx.measureText(txt).width+fs*.9,h=fs*1.45,x0=alignLeft?x:x-w;
+  ctx.fillStyle='rgba(0,0,0,.14)';rr(x0,y-h/2+fs*.12,w,h,h/2);ctx.fill();
+  ctx.fillStyle=bg;rr(x0,y-h/2,w,h,h/2);ctx.fill();
+  ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x0+w/2,y+fs*.04);ctx.textBaseline='alphabetic';
+  return{x0,w};
 }
 function drawMap(t){
   mapXform();
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.fillStyle='#7cc6e0';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#6fbddc';ctx.fillRect(0,0,W,H);
   const {m,ox,oy}=MX, K=1/m, pk=Math.max(1,K*.8), lw=Math.max(1,K*.8), nar=isNarrow();
   ctx.setTransform(DPR*m,0,0,DPR*m,DPR*ox,DPR*oy);
-  ctx.fillStyle='#ffffff22';
-  for(let x=-450;x<PW+450;x+=30)for(let y=-300;y<PH+300;y+=30){ctx.beginPath();ctx.arc(x+(y%60?15:0),y,1.2,0,7);ctx.fill();}
-  for(const poly of LAND){landPath(poly,0,6);ctx.fillStyle='#d8c08a';ctx.fill();}
-  for(const poly of LAND){landPath(poly,0,0);ctx.fillStyle='#9ad574';ctx.fill();ctx.strokeStyle='#f3e3b5';ctx.lineWidth=3;ctx.stroke();}
-  ctx.fillStyle='#ffffff99';ctx.font='italic 600 '+(15*Math.max(.8,K))+'px Nunito, sans-serif';ctx.textAlign='center';
-  ctx.fillText('Laut China Selatan',560,300);ctx.fillText('Selat Melaka',95,470);
-  ctx.fillStyle='#3f7d3a88';ctx.font='700 '+(13*Math.max(.8,K))+'px Fredoka, sans-serif';
-  ctx.fillText('THAILAND',95,170);ctx.fillText('SUMATERA',60,520);ctx.fillText('BORNEO',640,470);ctx.fillText('SEMENANJUNG',190,330);
+  const mc=getMapCache(m*DPR);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(mc.c,MC.X0,MC.Y0,MC.WW,MC.HH);
   const lineFor=(type,i)=>{const path=routePath(type,i),open=routeUsable(type,i);
     if(!open&&ROUTES[type][i].c!==selCity)return;   // locked routes only shown for the selected city
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
@@ -791,21 +932,19 @@ function drawMap(t){
     const isHome=id==='kl', sel=id===selCity;
     const bi=BUS_ROUTES.findIndex(r=>r.c===id), ai=AIR_ROUTES.findIndex(r=>r.c===id);
     const open=isHome||(bi>=0&&routeUsable('bus',bi))||(ai>=0&&routeUsable('air',ai));
-    if(sel){ctx.strokeStyle='#ffc23d';ctx.lineWidth=3*lw;ctx.beginPath();ctx.ellipse(c.x,c.y,(isHome?18:12)*pk,(isHome?7:5)*pk,0,0,7);ctx.stroke();}
-    drawMapPin(c,isHome,open,pk);
-    const below=id==='sg', left=['jb','mlk','pg','aor','kgr','lgk','srb'].includes(id)&&!(nar&&sel);
+    if(sel){ctx.fillStyle='rgba(255,194,61,.35)';ctx.beginPath();ctx.ellipse(c.x,c.y,(isHome?20:12)*pk,(isHome?8:5)*pk,0,0,7);ctx.fill();}
+    drawMapPin(c,isHome,open,pk,sel);
+    const left=['jb','mlk','pg','aor','kgr','lgk','srb'].includes(id)&&!(nar&&sel);
     const showLabel=nar?(sel||isHome):(open||sel||isHome);
-    const fs=(isHome?15:13)*K;
-    ctx.font='700 '+fs+'px Fredoka, sans-serif';ctx.textAlign=left?'right':'left';
-    const off=12*K;
-    let lx=left?c.x-off:c.x+off, ly=below?c.y+fs+4*K:c.y+fs*.3;
+    const fs=(isHome?14:11.5)*K*(sel?1.08:1);
+    const off=(isHome?18:10)*pk, ly=c.y-(isHome?13:14)*pk+(id==='sg'?16*pk:0);
+    let lx=left?c.x-off:c.x+off;
     const label=nar&&isHome&&!sel?'KL':(c.off?'↗ ':'')+c.n+(isHome&&!nar?' · Hab Impian':'')+(open?'':' 🔒');
-    if(showLabel){
-      ctx.strokeStyle='#ffffff';ctx.lineWidth=fs/3;ctx.strokeText(label,lx,ly);
-      ctx.fillStyle=open?'#123c3a':'#123c3a88';ctx.fillText(label,lx,ly);
-    } else {lx=c.x+6*K;ly=c.y-4*K;}
-    let k=0;const bk=K,by=ly+6*bk;
-    const badge=(txt,col)=>{const w=24*bk,h=15*bk,x0=left?lx-(k+1)*(w+3*bk):lx+k*(w+3*bk);ctx.fillStyle='#0003';rr(x0,by+3*bk,w,h,5*bk);ctx.fill();ctx.fillStyle=col;rr(x0,by,w,h,5*bk);ctx.fill();ctx.fillStyle='#123c3a';ctx.font='800 '+(10*bk)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.fillText(txt,x0+w/2,by+11*bk);k++;};
+    let px=lx,pw=0;
+    if(showLabel){const r=pill(label,lx,ly,fs,open?'#123c3a':'#55706a',sel?'#ffe7a3':'rgba(255,255,255,.93)',!left);px=r.x0;pw=r.w;}
+    let k=0;const bk=K*.95;
+    const badge=(txt,col)=>{const w=22*bk,h=14*bk,x0=left?(showLabel?px:lx)-(k+1)*(w+3*bk):(showLabel?px+pw+3*bk:lx)+k*(w+3*bk);
+      ctx.fillStyle=col;rr(x0,ly-h/2,w,h,h/2);ctx.fill();ctx.fillStyle='#123c3a';ctx.font='800 '+(9*bk)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x0+w/2,ly+bk*.5);ctx.textBaseline='alphabetic';k++;};
     if(isHome){badge('BAS','#ffc23d');if(S.airport)badge('✈','#9fd3ff');}
     else{if(S.hubs['bus:'+id])badge('BAS','#ffc23d');if(S.hubs['air:'+id])badge('✈','#9fd3ff');}
   }
@@ -897,13 +1036,14 @@ cardEl.addEventListener('click',e=>{
   const rb2=e.target.closest('button[data-route]');
   if(rb2){if(!rb2.disabled){const [t,i]=rb2.dataset.route.split(':');buyItem(els['r'+t+i].u);renderCity();}return;}
   const b=e.target.closest('button[data-hub]');if(!b||b.disabled)return;
-  const k=+b.dataset.cost;if(S.money<k||k<0||S.term<+b.dataset.lvl)return;S.money-=k;S.hubs[b.dataset.hub]=true;
+  const k=+b.dataset.cost;if(visiting||S.money<k||k<0||S.term<+b.dataset.lvl)return;S.money-=k;S.hubs[b.dataset.hub]=true;
   const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,'Hab baharu!','#ffc23d','map');save();cloudSoon();renderCity();renderPanel();});
 
 /* ---------- input: tap, drag to pan, pinch / wheel to zoom ---------- */
 const ray=window.THREE?new THREE.Raycaster():null;
 function handleTap(x,y){
   hideHint();
+  if(visiting)return;   // visiting is look-only
   if(view==='map'){
     const px=(x-MX.ox)/MX.m, py=(y-MX.oy)/MX.m, K=1/MX.m;
     let best=null,bd=Math.max(22,34*K);
@@ -968,11 +1108,11 @@ tabT.onclick=()=>setView('terminal');tabM.onclick=()=>setView('map');
 
 const drawer=document.getElementById('drawer'),scrim=document.getElementById('scrim'),menuBtn=document.getElementById('menuBtn');
 function setMenu(open){drawer.classList.toggle('on',open);scrim.classList.toggle('on',open);menuBtn.setAttribute('aria-expanded',open);
-  if(open){renderPanel();document.getElementById('closeMenu').focus();}else menuBtn.focus();}
+  if(open){renderPanel();document.getElementById('closeMenu').focus({preventScroll:true});}else if(document.activeElement&&drawer.contains(document.activeElement))menuBtn.focus({preventScroll:true});}
 menuBtn.onclick=()=>setMenu(!drawer.classList.contains('on'));
 document.getElementById('closeMenu').onclick=()=>setMenu(false);
-scrim.onclick=()=>setMenu(false);
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawer.classList.contains('on'))setMenu(false);else hideCard();}
+scrim.onclick=()=>{setMenu(false);setBoard(false);};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(boardEl.classList.contains('on'))setBoard(false);else if(drawer.classList.contains('on'))setMenu(false);else hideCard();}
   else if((e.key==='m'||e.key==='M')&&!e.target.closest('select,input'))setMenu(!drawer.classList.contains('on'));});
 
 const fsBtn=document.getElementById('fsBtn');
@@ -1022,7 +1162,7 @@ const UP={
   upBusRoutes:routeItems('bus'),
   upAirRoutes:routeItems('air')};
 const canBuy=u=>!(u.max&&u.max())&&!(u.bk&&building(u.bk))&&(!u.can||u.can())&&S.money>=u.c();
-function buyItem(u){if(!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();cloudSoon();}
+function buyItem(u){if(visiting||!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();cloudSoon();}
 const els={};
 for(const box in UP){const host=document.getElementById(box);
   for(const u of UP[box]){
@@ -1094,22 +1234,54 @@ function renderAccount(){
     h+='<div class="st">Log masuk supaya kemajuan disimpan di awan dan boleh disambung di telefon atau komputer lain.</div>'+
        '<button type="button" class="gbtn" id="gIn"'+(signingIn?' disabled':'')+'>'+G_ICON+(signingIn?'Membuka…':'Log masuk dengan Google')+'</button>';
   } else {
-    const nm=user.displayName||user.email||'Pemain';
+    const nm=user.displayName||user.email||'Pemain', me=own();
+    // keep the same elements while typing a name; only refresh the text bits
+    if(acctEl.dataset.uid===user.uid&&acctEl.querySelector('#pubName')){
+      acctEl.querySelector('#cMsg').textContent=cloudMsg;
+      let er=acctEl.querySelector('.err');
+      if(cloudErr){if(!er){er=document.createElement('div');er.className='err';acctEl.appendChild(er);}er.textContent=cloudErr;}else if(er)er.remove();
+      acctEl.querySelector('#pubOn').checked=!!me.pub.on;
+      return;
+    }
+    acctEl.dataset.uid=user.uid;
     h+='<div class="who"><div class="av" aria-hidden="true"></div><div style="min-width:0"><div class="nm"></div><div class="st" id="cMsg"></div></div></div>'+
+       '<label class="sw"><input type="checkbox" id="pubOn"> Papar stesen saya di Papan Pendahulu</label>'+
+       '<input class="nmIn" id="pubName" maxlength="20" placeholder="Nama paparan (contoh: Ali)" aria-label="Nama paparan">'+
        '<button type="button" class="lbtn" id="gOut">Log keluar</button>';
     acctEl.innerHTML=h+(cloudErr?'<div class="err"></div>':'');
     acctEl.querySelector('.av').textContent=nm.trim().charAt(0).toUpperCase();
     acctEl.querySelector('.nm').textContent=nm;
     acctEl.querySelector('#cMsg').textContent=cloudMsg;
+    acctEl.querySelector('#pubOn').checked=!!me.pub.on;
+    acctEl.querySelector('#pubName').value=me.pub.name||'';
+    acctEl.querySelector('#pubName').hidden=!me.pub.on;
     if(cloudErr)acctEl.querySelector('.err').textContent=cloudErr;
     return;
   }
+  acctEl.dataset.uid='';
   acctEl.innerHTML=h+(cloudErr?'<div class="err"></div>':'');
   if(cloudErr)acctEl.querySelector('.err').textContent=cloudErr;
 }
 acctEl.addEventListener('click',e=>{
   if(e.target.closest('#gIn'))signIn();
   else if(e.target.closest('#gOut'))signOutCloud();
+});
+const cleanName=s=>String(s||'').replace(/[<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,20);
+acctEl.addEventListener('change',e=>{
+  const me=own();
+  if(e.target.id==='pubOn'){
+    me.pub.on=e.target.checked;
+    const ni=acctEl.querySelector('#pubName');
+    if(me.pub.on&&!me.pub.name)me.pub.name=cleanName((user&&user.displayName||'Pemain').split(' ')[0]);
+    if(ni){ni.hidden=!me.pub.on;ni.value=me.pub.name;}
+    save();
+    if(me.pub.on)pushCloud(true);
+    else if(fb&&user)fb.db.collection('public').doc(user.uid).delete().catch(showErr);
+  } else if(e.target.id==='pubName'){
+    const v=cleanName(e.target.value);e.target.value=v;
+    if(!v)return;
+    me.pub.name=v;save();pushCloud(true);
+  }
 });
 function showErr(e){const c=(e&&e.code)||'';cloudErr=c in ERR_MS?ERR_MS[c]:'Gagal: '+(c||(e&&e.message)||'ralat tidak diketahui');renderAccount();}
 async function signIn(){
@@ -1131,11 +1303,14 @@ async function signOutCloud(){
 function pushCloud(force){
   if(!fb||!user||(!cloudReady&&!force))return Promise.resolve();
   clearTimeout(cloudT);
-  const uid=user.uid;
-  return fb.db.collection('saves').doc(uid).set({
-    state:JSON.parse(JSON.stringify(S)),   // stored as a map so the server rules can check the numbers
-    savedAt:firebase.firestore.FieldValue.serverTimestamp()
-  }).then(()=>{lastCloud=Date.now();cloudErr='';cloudMsg='Disimpan ke awan · '+new Date().toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit'});renderAccount();})
+  const uid=user.uid, me=own();
+  const st=JSON.parse(JSON.stringify(me));   // stored as a map so the server rules can check the numbers
+  const ts=firebase.firestore.FieldValue.serverTimestamp();
+  const b=fb.db.batch();
+  b.set(fb.db.collection('saves').doc(uid),{state:st,savedAt:ts});
+  // the public copy must equal the checked save, so it is written in the same batch
+  if(me.pub&&me.pub.on&&me.pub.name)b.set(fb.db.collection('public').doc(uid),{name:me.pub.name,state:st,updatedAt:ts});
+  return b.commit().then(()=>{lastCloud=Date.now();cloudErr='';cloudMsg='Disimpan ke awan · '+new Date().toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit'});renderAccount();})
     .catch(e=>{showErr(e);});
 }
 function cloudSoon(){if(!user||!cloudReady)return;clearTimeout(cloudT);cloudT=setTimeout(()=>pushCloud(),4000);}
@@ -1157,6 +1332,7 @@ function resolveCloudChoice(which){
   pendingCloud=null;cardMode=null;cardEl.hidden=true;cloudReady=true;pushCloud();
 }
 async function onUser(u){
+  if(visiting)exitVisit();
   user=u;signingIn=false;cloudReady=false;cloudErr='';
   if(!u){renderAccount();return;}
   cloudMsg='Memuatkan simpanan…';renderAccount();
@@ -1182,6 +1358,60 @@ function initCloud(){
   renderAccount();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pushCloud();});
+
+/* ---------- leaderboard (public/{uid}) and look-only station visits ---------- */
+const boardEl=document.getElementById('board'),boardBtn=document.getElementById('boardBtn'),lbList=document.getElementById('lbList');
+const visitBar=document.getElementById('visitBar');
+let lbKey='total',lbDocs={};
+function setBoard(open){
+  boardEl.classList.toggle('on',open);scrim.classList.toggle('on',open||drawer.classList.contains('on'));
+  if(open){setMenu(false);scrim.classList.add('on');loadBoard();document.getElementById('closeBoard').focus({preventScroll:true});}
+  else if(document.activeElement&&boardEl.contains(document.activeElement))boardBtn.focus({preventScroll:true});
+}
+boardBtn.onclick=()=>setBoard(!boardEl.classList.contains('on'));
+document.getElementById('closeBoard').onclick=()=>setBoard(false);
+boardEl.querySelector('.lbseg').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;
+  lbKey=b.dataset.k;boardEl.querySelectorAll('.lbseg button').forEach(x=>x.setAttribute('aria-selected',x===b));loadBoard();});
+const lbVal=(k,s)=>k==='money'?rm(s.money||0):k==='term'?'Tahap '+(s.term||1):(s.total||0).toLocaleString('en-MY')+' penumpang';
+function lbMsg(t){lbList.innerHTML='';const p=document.createElement('p');p.className='lbnote';p.textContent=t;lbList.appendChild(p);}
+async function loadBoard(){
+  if(!fb){lbMsg('Papan pendahulu hanya tersedia di laman rasmi permainan.');return;}
+  lbMsg('Memuatkan…');
+  try{
+    const snap=await fb.db.collection('public').orderBy('state.'+lbKey,'desc').limit(50).get();
+    lbDocs={};lbList.innerHTML='';
+    if(snap.empty){lbMsg('Belum ada pemain di papan ini. Jadilah yang pertama: Menu → Simpanan awan → Papar stesen saya.');return;}
+    let i=0;
+    snap.forEach(d=>{const v=d.data();if(!v||!v.state)return;i++;lbDocs[d.id]=v;
+      const row=document.createElement('div');row.className='lbr'+(user&&d.id===user.uid?' me':'');
+      row.innerHTML='<div class="rk"></div><div class="nm"></div><div class="vl"></div><button type="button">Lawat</button>';
+      row.querySelector('.rk').textContent=i===1?'🥇':i===2?'🥈':i===3?'🥉':i;
+      row.querySelector('.nm').textContent=(v.name||'Pemain')+(user&&d.id===user.uid?' (anda)':'');
+      row.querySelector('.vl').textContent=lbVal(lbKey,v.state)+' · Tahap '+(v.state.term||1);
+      const btn=row.querySelector('button');btn.dataset.uid=d.id;
+      if(user&&d.id===user.uid)btn.hidden=true;
+      lbList.appendChild(row);});
+  }catch(e){lbMsg('Gagal memuatkan papan pendahulu ('+((e&&e.code)||'ralat')+'). Cuba lagi.');}
+}
+lbList.addEventListener('click',e=>{const b=e.target.closest('button[data-uid]');if(b)enterVisit(b.dataset.uid);});
+function enterVisit(uid){
+  const d=lbDocs[uid];if(!d||!d.state)return;
+  if(!visiting){save();myS=S;}
+  visiting={uid,name:d.name||'Pemain'};
+  S=Object.assign(fresh(),JSON.parse(JSON.stringify(d.state)));normalizeS();
+  S.build=[];makeVehicles();fleetSig='';
+  cardEl.hidden=true;setBoard(false);setMenu(false);
+  document.getElementById('visitName').textContent=visiting.name;
+  document.getElementById('visitInfo').textContent=lbVal('total',S)+' · Tahap '+S.term;
+  visitBar.hidden=false;menuBtn.hidden=true;hint.style.opacity='0';
+  renderPanel();
+}
+function exitVisit(){
+  if(!visiting)return;
+  S=myS;myS=null;visiting=null;makeVehicles();fleetSig='';
+  visitBar.hidden=true;menuBtn.hidden=false;cardEl.hidden=true;renderPanel();
+}
+document.getElementById('visitBack').onclick=exitVisit;
 
 /* ---------- sizing & loop ---------- */
 function resize(){
