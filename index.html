@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font-size:14px}[hidden]{display:none!important}</style><title>Hab Impian</title>
+<meta name="theme-color" content="#123c3a">
+<meta name="description" content="Bina hentian bas kampung sehingga menjadi hab pengangkutan dengan lapangan terbang sendiri.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hab Impian">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0;font-size:14px}[hidden]{display:none!important}</style>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script><title>Hab Impian</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap">
 <style>
 /* Layout: full-screen cozy isometric station; HUD floats on top; shop/fleet live in a slide-in Menu (bottom sheet on phone). Warm kampung palette: teal board, sun-gold actions. */
@@ -125,6 +134,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     <div class="dh"><h2>Menu</h2><b id="money2">RM 0</b><button type="button" class="x" id="closeMenu" aria-label="Tutup menu">✕</button></div>
     <div class="dbody">
       <div class="acct panel" id="acct"></div>
+      <button type="button" class="gbtn" id="installBtn" hidden>📲 Pasang Hab Impian di peranti ini</button>
       <div class="stats panel" id="stats"></div>
       <div class="sec">Stesen</div>
       <div id="upTerminal" class="stack"></div>
@@ -132,6 +142,10 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
       <div id="upBus" class="stack"></div>
       <div class="sec">Kapal Terbang</div>
       <div id="upAir" class="stack"></div>
+      <div class="sec">Laluan bas</div>
+      <div id="upBusRoutes" class="stack"></div>
+      <div class="sec">Laluan udara</div>
+      <div id="upAirRoutes" class="stack"></div>
       <div class="sec">Armada &amp; laluan</div>
       <div class="fleet panel" id="fleet"></div>
       <div class="sec">Cara main</div>
@@ -140,7 +154,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
         <li>Ketik bangunan stesen untuk panggil penumpang.</li>
         <li>Ketik bas atau kapal terbang yang sedang menunggu untuk berlepas segera.</li>
         <li>Seret untuk gerakkan paparan. Cubit atau guna roda tetikus untuk zum.</li>
-        <li>Di Peta, ketik bandar untuk bina hentian bas atau lapangan terbang. Tambang laluan itu naik ×1.5.</li>
+        <li>Di Peta, ketik bandar untuk buka laluan dan bina terminal di sana. Tambang laluan itu naik ×1.5. Laluan dan terminal yang lebih jauh perlukan stesen anda naik tahap dahulu.</li>
+        <li>Android: buka menu Chrome ⋮ → <b>Pasang aplikasi</b> (atau <i>Tambah ke skrin utama</i>) untuk pasang permainan ini.</li>
       </ul>
       <button class="reset" id="reset" type="button">Mula semula</button>
     </div>
@@ -152,6 +167,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
 <script>
+(()=>{   // everything is private to this closure, so game values can't be changed from the browser console
 /* ---------- world data (map plan coords 900x540) ---------- */
 const PW=900,PH=540;
 const P=(lon,lat)=>({x:(lon-97)*37.5,y:(15-lat)*37.5});
@@ -165,57 +181,111 @@ const CITIES={
   kt:{n:'Kuala Terengganu',...P(103.13,5.33)},
   kb:{n:'Kota Bharu',...P(102.24,6.13)},
   pg:{n:'Pulau Pinang',...P(100.33,5.41)},
+  srb:{n:'Seremban',...P(101.94,2.73)},
+  aor:{n:'Alor Setar',...P(100.37,6.12)},
+  kgr:{n:'Kangar',...P(100.2,6.44)},
+  lgk:{n:'Langkawi',...P(99.78,6.34)},
   kk:{n:'Kota Kinabalu',...P(116.07,5.98)},
   kch:{n:'Kuching',...P(110.35,1.55)},
+  sbw:{n:'Sibu',...P(111.83,2.29)},
+  btu:{n:'Bintulu',...P(113.03,3.17)},
+  myy:{n:'Miri',...P(113.99,4.4)},
+  lbu:{n:'Labuan',...P(115.24,5.28)},
+  sdk:{n:'Sandakan',...P(118.07,5.84)},
+  twu:{n:'Tawau',...P(117.89,4.24)},
   bkk:{n:'Bangkok',...P(100.5,13.75)},
   tyo:{n:'Tokyo',x:870,y:30,off:true},
 };
+/* Index order is permanent (saves store indices): only ever append. lvl = station level needed to open. */
 const BUS_ROUTES=[
-  {c:'ipoh',fare:6,time:8,cost:0,via:['kl','ipoh']},
-  {c:'mlk',fare:10,time:10,cost:450,via:['kl','mlk']},
-  {c:'ktn',fare:15,time:12,cost:1600,via:['kl','ktn']},
-  {c:'jb',fare:22,time:14,cost:4500,via:['kl','mlk','jb']},
-  {c:'sg',fare:32,time:16,cost:12000,via:['kl','mlk','jb','sg']},
-  {c:'kt',fare:40,time:18,cost:22000,via:['kl','ktn','kt']},
-  {c:'kb',fare:48,time:20,cost:38000,via:['kl','ktn','kt','kb']}];
+  {c:'ipoh',fare:6,time:8,cost:0,lvl:1,via:['kl','ipoh'],hub:'Terminal Amanjaya'},
+  {c:'mlk',fare:10,time:10,cost:450,lvl:1,via:['kl','mlk'],hub:'Melaka Sentral'},
+  {c:'ktn',fare:15,time:12,cost:1600,lvl:2,via:['kl','ktn'],hub:'Terminal Kuantan Sentral'},
+  {c:'jb',fare:22,time:14,cost:4500,lvl:3,via:['kl','mlk','jb'],hub:'Terminal Larkin Sentral'},
+  {c:'sg',fare:32,time:16,cost:12000,lvl:4,via:['kl','mlk','jb','sg'],hub:'Terminal Queen Street'},
+  {c:'kt',fare:40,time:18,cost:22000,lvl:5,via:['kl','ktn','kt'],hub:'Terminal Bas MBKT'},
+  {c:'kb',fare:48,time:20,cost:38000,lvl:6,via:['kl','ktn','kt','kb'],hub:'Terminal Bas Kota Bharu'},
+  {c:'srb',fare:8,time:9,cost:250,lvl:1,via:['kl','srb'],hub:'Terminal One Seremban'},
+  {c:'pg',fare:14,time:12,cost:1200,lvl:2,via:['kl','ipoh','pg'],hub:'Penang Sentral'},
+  {c:'aor',fare:18,time:14,cost:2600,lvl:3,via:['kl','ipoh','pg','aor'],hub:'Terminal Shahab Perdana'},
+  {c:'kgr',fare:22,time:15,cost:5000,lvl:4,via:['kl','ipoh','pg','aor','kgr'],hub:'Terminal Bas Kangar'}];
 const AIR_ROUTES=[
-  {c:'pg',fare:55,time:14,cost:0},{c:'kk',fare:95,time:17,cost:6000},
-  {c:'kch',fare:140,time:19,cost:16000},{c:'bkk',fare:220,time:22,cost:42000},
-  {c:'tyo',fare:420,time:26,cost:110000}];
+  {c:'pg',fare:55,time:14,cost:0,lvl:1,hub:'Lapangan Terbang Antarabangsa Pulau Pinang'},
+  {c:'kk',fare:95,time:17,cost:6000,lvl:3,hub:'Lapangan Terbang Antarabangsa Kota Kinabalu'},
+  {c:'kch',fare:140,time:19,cost:16000,lvl:4,hub:'Lapangan Terbang Antarabangsa Kuching'},
+  {c:'bkk',fare:220,time:22,cost:42000,lvl:6,hub:'Lapangan Terbang Suvarnabhumi'},
+  {c:'tyo',fare:420,time:26,cost:110000,lvl:8,hub:'Lapangan Terbang Narita'},
+  {c:'lgk',fare:60,time:14,cost:3000,lvl:2,hub:'Lapangan Terbang Antarabangsa Langkawi'},
+  {c:'aor',fare:55,time:13,cost:2500,lvl:2,hub:'Lapangan Terbang Sultan Abdul Halim'},
+  {c:'ktn',fare:55,time:12,cost:2500,lvl:2,hub:'Lapangan Terbang Sultan Haji Ahmad Shah'},
+  {c:'jb',fare:60,time:13,cost:3500,lvl:2,hub:'Lapangan Terbang Antarabangsa Senai'},
+  {c:'kb',fare:70,time:15,cost:5000,lvl:3,hub:'Lapangan Terbang Sultan Ismail Petra'},
+  {c:'kt',fare:70,time:15,cost:5000,lvl:3,hub:'Lapangan Terbang Sultan Mahmud'},
+  {c:'lbu',fare:110,time:18,cost:9000,lvl:4,hub:'Lapangan Terbang Antarabangsa Labuan'},
+  {c:'sbw',fare:120,time:18,cost:11000,lvl:4,hub:'Lapangan Terbang Sibu'},
+  {c:'btu',fare:125,time:18,cost:12000,lvl:4,hub:'Lapangan Terbang Bintulu'},
+  {c:'myy',fare:130,time:19,cost:14000,lvl:4,hub:'Lapangan Terbang Miri'},
+  {c:'sdk',fare:150,time:20,cost:20000,lvl:5,hub:'Lapangan Terbang Sandakan'},
+  {c:'twu',fare:160,time:21,cost:24000,lvl:5,hub:'Lapangan Terbang Tawau'}];
 const ROUTES={bus:BUS_ROUTES,air:AIR_ROUTES};
 const BUS_CAP=20, AIR_CAP=60, HUB_BONUS=1.5;
 const hubCost=(type,i)=>type==='bus'?Math.round(300+ROUTES.bus[i].fare*70):Math.round(2000+ROUTES.air[i].fare*90);
-const hubName=(type,c)=>(type==='bus'?'Hentian Bas ':'Lapangan Terbang ')+CITIES[c].n;
+const hubLvl=(type,i)=>ROUTES[type][i].lvl+(type==='bus'?1:2);   // building a hub there needs a bigger home station
+const hubName=(type,i)=>ROUTES[type][i].hub||((type==='bus'?'Hentian Bas ':'Lapangan Terbang ')+CITIES[ROUTES[type][i].c].n);
+const isOpen=(s,type,i)=>!!(s.open&&s.open[type]&&s.open[type].includes(i));
+const routeUsable=(type,i)=>isOpen(S,type,i)&&(type==='bus'||S.airport);
+const openList=type=>S.open[type].filter(i=>ROUTES[type][i]).sort((a,b)=>ROUTES[type][a].fare-ROUTES[type][b].fare);
+const bestOpen=type=>{const l=openList(type);return l.length?l[l.length-1]:0;};
 
 const GOALS=[
   {t:'Kumpul RM 300',ok:s=>s.money>=300,r:100},
   {t:'Beli bas kedua',ok:s=>s.buses>=2,r:150},
   {t:'Bina platform bas ketiga',ok:s=>s.busGates>=3,r:200},
-  {t:'Buka laluan bas ke Melaka',ok:s=>s.busRoute>=1,r:250},
+  {t:'Buka laluan bas ke Melaka',ok:s=>isOpen(s,'bus',1),r:250},
   {t:'Bina hentian bas di bandar lain (Peta)',ok:s=>Object.keys(s.hubs).some(k=>k.startsWith('bus')),r:300},
   {t:'Bina lapangan terbang',ok:s=>s.airport,r:600},
   {t:'Beli kapal terbang pertama',ok:s=>s.planes>=1,r:1000},
   {t:'Naik taraf stesen ke Tahap 4',ok:s=>s.term>=4,r:1500},
   {t:'Hantar 1,000 penumpang',ok:s=>s.total>=1000,r:2500},
-  {t:'Terbang ke Kota Kinabalu',ok:s=>s.airRoute>=1,r:4000},
+  {t:'Terbang ke Kota Kinabalu',ok:s=>isOpen(s,'air',1),r:4000},
   {t:'Bina 5 hab di seluruh peta',ok:s=>Object.keys(s.hubs).length>=5,r:10000},
   {t:'Miliki 4 kapal terbang',ok:s=>s.planes>=4,r:15000},
-  {t:'Terbang ke Tokyo',ok:s=>s.airRoute>=4,r:60000},
+  {t:'Buka semua laluan bas di Semenanjung',ok:s=>s.open&&BUS_ROUTES.every((r,i)=>r.c==='sg'||isOpen(s,'bus',i)),r:30000},
+  {t:'Terbang ke Tokyo',ok:s=>isOpen(s,'air',4),r:60000},
   {t:'Jadi jutawan: RM 1,000,000',ok:s=>s.money>=1e6,r:0}];
 
 const fresh=()=>({money:150,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
 let S=fresh();
-try{const raw=localStorage.getItem('habImpian1');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
+/* local save is signed so hand-edits in the browser's storage are rejected */
+const SALT='hab-impian|v2|9w2mul|kampung';
+function cyrb53(str,seed=7){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
+let tampered=false;
+try{
+  const raw=localStorage.getItem('habImpian1');
+  if(raw){const o=JSON.parse(raw);
+    if(o&&typeof o.d==='string'){ if(cyrb53(o.d+SALT)===o.s)S=Object.assign(fresh(),JSON.parse(o.d)); else tampered=true; }
+    else if(o&&typeof o==='object'&&!localStorage.getItem('habImpianSig'))S=Object.assign(fresh(),o);   // one-time upgrade of old unsigned saves
+    else tampered=true;}
+}catch(e){}
 function normalizeS(){
   if(!S.vr||!S.vr.bus)S.vr={bus:[],air:[]};
   if(!S.vr.air)S.vr.air=[];
   if(!S.hubs)S.hubs={};
   if(!Array.isArray(S.build))S.build=[];
-  for(let i=0;i<S.buses;i++)if(S.vr.bus[i]==null)S.vr.bus[i]=S.busRoute;
-  for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null)S.vr.air[i]=S.airRoute;
+  // older saves unlocked routes in a fixed sequence (busRoute/airRoute); convert to an explicit open list
+  const seq=n=>Array.from({length:(n|0)+1},(_,i)=>i);
+  if(!S.open||!Array.isArray(S.open.bus)||!Array.isArray(S.open.air)){
+    const keep=S.open||{};
+    S.open={bus:Array.isArray(keep.bus)?keep.bus:seq(S.busRoute),air:Array.isArray(keep.air)?keep.air:seq(S.airRoute)};
+  }
+  for(const t of ['bus','air']){S.open[t]=[...new Set(S.open[t].filter(i=>ROUTES[t][i]))];if(!S.open[t].length)S.open[t]=[0];}
+  for(let i=0;i<S.buses;i++)if(S.vr.bus[i]==null||!isOpen(S,'bus',S.vr.bus[i]))S.vr.bus[i]=bestOpen('bus');
+  for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null||!isOpen(S,'air',S.vr.air[i]))S.vr.air[i]=bestOpen('air');
 }
 normalizeS();
-const save=()=>{try{localStorage.setItem('habImpian1',JSON.stringify(S));}catch(e){}};
+const save=()=>{try{const d=JSON.stringify(S);localStorage.setItem('habImpian1',JSON.stringify({d,s:cyrb53(d+SALT)}));localStorage.setItem('habImpianSig','1');}catch(e){}};
 
 const qCap=()=>15+15*S.term;
 const rate=()=>0.45+0.35*S.ads;
@@ -668,6 +738,9 @@ const LAND=[
   [[94,6],[97.5,5.3],[98.7,3.9],[100.4,2.3],[101.5,1.7],[103.5,.4],[104.4,-1],[106.5,-3],[102,-5],[95,1.5]],
   [[109,1.8],[109.6,2.1],[111,2.7],[113,3.3],[114.5,4.6],[115.5,5.2],[116.5,6.6],[117.2,7.1],[117.7,6.1],[119.3,5.3],[118,4.3],[117.9,1],[116.5,-1.5],[114,-3.5],[111,-3],[110,-1.5],[109,.5]],
   [[118,13],[119.5,11],[121.5,9.5],[122,13],[121,16],[119,16]],
+  [[99.64,6.44],[99.9,6.43],[99.93,6.24],[99.66,6.2]],          // Langkawi
+  [[100.18,5.49],[100.33,5.5],[100.34,5.26],[100.19,5.27]],      // Pulau Pinang
+  [[115.16,5.37],[115.31,5.36],[115.3,5.21],[115.16,5.22]],      // Labuan
 ];
 function landPath(poly,dx,dy){ctx.beginPath();poly.forEach(([lo,la],i)=>{const p=P(lo,la);i?ctx.lineTo(p.x+dx,p.y+dy):ctx.moveTo(p.x+dx,p.y+dy);});ctx.closePath();}
 function drawMapPin(c,isHome,open,s){
@@ -698,7 +771,8 @@ function drawMap(t){
   ctx.fillText('Laut China Selatan',560,300);ctx.fillText('Selat Melaka',95,470);
   ctx.fillStyle='#3f7d3a88';ctx.font='700 '+(13*Math.max(.8,K))+'px Fredoka, sans-serif';
   ctx.fillText('THAILAND',95,170);ctx.fillText('SUMATERA',60,520);ctx.fillText('BORNEO',640,470);ctx.fillText('SEMENANJUNG',190,330);
-  const lineFor=(type,i)=>{const path=routePath(type,i),open=type==='bus'?i<=S.busRoute:(S.airport&&i<=S.airRoute);
+  const lineFor=(type,i)=>{const path=routePath(type,i),open=routeUsable(type,i);
+    if(!open&&ROUTES[type][i].c!==selCity)return;   // locked routes only shown for the selected city
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(path.kind==='poly'){ctx.beginPath();path.pts.forEach((p,k)=>k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
       if(open){ctx.strokeStyle='#ffffff';ctx.lineWidth=9*lw;ctx.stroke();ctx.strokeStyle='#5b5f66';ctx.lineWidth=6*lw;ctx.stroke();ctx.strokeStyle='#ffe27a';ctx.lineWidth=1.5*lw;ctx.setLineDash([5*lw,5*lw]);ctx.stroke();}
@@ -707,7 +781,8 @@ function drawMap(t){
       ctx.strokeStyle=open?'#2d84d6':'#ffffff66';ctx.lineWidth=(open?2.5:1.8)*lw;ctx.setLineDash(open?[10*lw,8*lw]:[2*lw,6*lw]);ctx.lineDashOffset=open?-t/60:0;ctx.stroke();}
     ctx.restore();};
   AIR_ROUTES.forEach((_,i)=>lineFor('air',i));
-  for(let i=BUS_ROUTES.length-1;i>=0;i--)lineFor('bus',i);
+  const busOrder=BUS_ROUTES.map((_,i)=>i).sort((a,b)=>routeUsable('bus',a)-routeUsable('bus',b));
+  for(const i of busOrder)lineFor('bus',i);
   const trips=V.filter(v=>v.state==='away').map(v=>{const path=routePath(v.type,v.ri),p=Math.min(1,v.t/v.dur),back=p>.5,q=back?(1-p)*2:p*2,pt=pointAt(path,q);return{v,pt,q,ang:pt.ang+(back?Math.PI:0)};});
   for(const {v,pt,ang} of trips){if(v.type!=='bus')continue;
     ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(ang);ctx.scale(pk,pk);ctx.fillStyle='rgba(0,0,0,.25)';rr(-9,-3,20,10,4);ctx.fill();
@@ -715,11 +790,11 @@ function drawMap(t){
   for(const id in CITIES){const c=CITIES[id];
     const isHome=id==='kl', sel=id===selCity;
     const bi=BUS_ROUTES.findIndex(r=>r.c===id), ai=AIR_ROUTES.findIndex(r=>r.c===id);
-    const open=isHome||(bi>=0&&bi<=S.busRoute)||(ai>=0&&S.airport&&ai<=S.airRoute);
+    const open=isHome||(bi>=0&&routeUsable('bus',bi))||(ai>=0&&routeUsable('air',ai));
     if(sel){ctx.strokeStyle='#ffc23d';ctx.lineWidth=3*lw;ctx.beginPath();ctx.ellipse(c.x,c.y,(isHome?18:12)*pk,(isHome?7:5)*pk,0,0,7);ctx.stroke();}
     drawMapPin(c,isHome,open,pk);
-    const below=id==='sg', left=['jb','mlk','pg'].includes(id)&&!(nar&&sel);
-    const showLabel=!nar||sel||isHome;
+    const below=id==='sg', left=['jb','mlk','pg','aor','kgr','lgk','srb'].includes(id)&&!(nar&&sel);
+    const showLabel=nar?(sel||isHome):(open||sel||isHome);
     const fs=(isHome?15:13)*K;
     ctx.font='700 '+fs+'px Fredoka, sans-serif';ctx.textAlign=left?'right':'left';
     const off=12*K;
@@ -760,25 +835,30 @@ const cardEl=document.getElementById('card');
 function cityInfo(id){
   const c=CITIES[id];
   if(id==='kl')return{h:'Kuala Lumpur · Hab Impian',p:'Stesen anda. Semua bas dan kapal terbang bertolak dari sini. Ketik bandar lain untuk bina hab di sana.',rows:[]};
-  const rows=[];let p='';
+  const rows=[];const notes=[];
   for(const type of ['bus','air']){
     const i=ROUTES[type].findIndex(r=>r.c===id);if(i<0)continue;
-    const r=ROUTES[type][i],open=type==='bus'?i<=S.busRoute:(S.airport&&i<=S.airRoute);
-    p+=(type==='bus'?'Laluan bas':'Penerbangan')+': tambang '+rm(r.fare)+' · perjalanan '+r.time+' saat. ';
-    if(!open){p+=(type==='air'&&!S.airport?'Bina lapangan terbang dahulu. ':'Buka laluan ini dalam Menu. ');continue;}
-    const key=type+':'+id;
-    rows.push({key,type,i,name:hubName(type,id),built:!!S.hubs[key],d:S.hubs[key]?'Sudah dibina · tambang ×'+HUB_BONUS:'Tambang naik ×'+HUB_BONUS+' ('+rm(r.fare)+' → '+rm(r.fare*HUB_BONUS)+')'});
+    const r=ROUTES[type][i],kind=type==='bus'?'Laluan bas':'Penerbangan';
+    if(!isOpen(S,type,i)){
+      rows.push({kind:'route',type,i,name:kind+' ke '+c.n,d:'Tambang '+rm(r.fare)+' · '+r.time+' saat'+(S.term<r.lvl?' · perlu stesen Tahap '+r.lvl:'')});
+      continue;
+    }
+    if(type==='air'&&!S.airport)notes.push('Penerbangan dah dibuka, tapi perlu lapangan terbang di stesen anda dahulu.');
+    const key=type+':'+id,hl=hubLvl(type,i);
+    rows.push({kind:'hub',key,type,i,lvl:hl,name:hubName(type,i),built:!!S.hubs[key],
+      d:S.hubs[key]?'Sudah dibina · tambang ×'+HUB_BONUS:'Bina di sini: tambang '+rm(r.fare)+' → '+rm(r.fare*HUB_BONUS)+(S.term<hl?' · perlu stesen Tahap '+hl:'')});
   }
+  const p=(notes.join(' ')||'Buka laluan ke '+c.n+', kemudian bina terminal di sana untuk tambang lebih tinggi.')+' Stesen anda sekarang Tahap '+S.term+'.';
   return{h:c.n,p,rows};
 }
 let cardMode=null;
 function renderCity(){
   cardMode={kind:'city'};
   const info=cityInfo(selCity);
-  cardEl.innerHTML='<button type="button" class="x" data-close aria-label="Tutup">✕</button><h2></h2><p></p>'+info.rows.map(r=>'<div class="row"><div><div class="n"></div><div class="d"></div></div><button type="button" class="buy" data-hub="'+r.key+'"></button></div>').join('');
+  cardEl.innerHTML='<button type="button" class="x" data-close aria-label="Tutup">✕</button><h2></h2><p></p>'+info.rows.map(r=>'<div class="row"><div><div class="n"></div><div class="d"></div></div><button type="button" class="buy" '+
+    (r.kind==='route'?'data-route="'+r.type+':'+r.i+'"':'data-hub="'+r.key+'" data-lvl="'+r.lvl+'" data-cost="'+(r.built?-1:hubCost(r.type,r.i))+'"')+'></button></div>').join('');
   cardEl.querySelector('h2').textContent=info.h;cardEl.querySelector('p').textContent=info.p;
-  cardEl.querySelectorAll('.row').forEach((el,k)=>{const r=info.rows[k];el.querySelector('.n').textContent=r.name;el.querySelector('.d').textContent=r.d;
-    const b=el.querySelector('button');b.textContent=r.built?'Siap':rm(hubCost(r.type,r.i));b.dataset.cost=r.built?'-1':hubCost(r.type,r.i);});
+  cardEl.querySelectorAll('.row').forEach((el,k)=>{const r=info.rows[k];el.querySelector('.n').textContent=r.name;el.querySelector('.d').textContent=r.d;});
   cardEl.hidden=false;refreshCard();
 }
 const LOT_TEXT={busGate:'Tapak kosong untuk platform bas. Lebih banyak platform bermakna lebih banyak bas boleh menunggu serentak.',
@@ -796,7 +876,12 @@ function renderLot(id){
 }
 function refreshCard(){
   if(cardEl.hidden)return;
-  cardEl.querySelectorAll('button[data-hub]').forEach(b=>{const k=+b.dataset.cost;b.disabled=k<0||S.money<k;});
+  cardEl.querySelectorAll('button[data-hub]').forEach(b=>{const k=+b.dataset.cost,l=+b.dataset.lvl;
+    if(k<0){b.textContent='Siap';b.disabled=true;}
+    else if(S.term<l){b.textContent='🔒 Tahap '+l;b.disabled=true;}
+    else{b.textContent=rm(k);b.disabled=S.money<k;}});
+  cardEl.querySelectorAll('button[data-route]').forEach(b=>{const [t,i]=b.dataset.route.split(':'),u=els['r'+t+i].u,lk=u.lock();
+    b.textContent=lk||('Buka · '+rm(u.c()));b.disabled=!canBuy(u);});
   const b=cardEl.querySelector('button[data-buy]');
   if(b){const id=b.dataset.buy,u=els[id].u,bd=building(id);
     if(bd){b.textContent='Dibina '+mmss(bd.end-Date.now());b.disabled=true;}
@@ -809,8 +894,10 @@ cardEl.addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){cardEl.hidden=true;return;}
   const bb=e.target.closest('button[data-buy]');
   if(bb&&!bb.disabled){buyItem(els[bb.dataset.buy].u);cardEl.hidden=true;return;}
+  const rb2=e.target.closest('button[data-route]');
+  if(rb2){if(!rb2.disabled){const [t,i]=rb2.dataset.route.split(':');buyItem(els['r'+t+i].u);renderCity();}return;}
   const b=e.target.closest('button[data-hub]');if(!b||b.disabled)return;
-  const k=+b.dataset.cost;if(S.money<k||k<0)return;S.money-=k;S.hubs[b.dataset.hub]=true;
+  const k=+b.dataset.cost;if(S.money<k||k<0||S.term<+b.dataset.lvl)return;S.money-=k;S.hubs[b.dataset.hub]=true;
   const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,'Hab baharu!','#ffc23d','map');save();cloudSoon();renderCity();renderPanel();});
 
 /* ---------- input: tap, drag to pan, pinch / wheel to zoom ---------- */
@@ -895,14 +982,29 @@ fsBtn.onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();e
 /* ---------- shop ---------- */
 function addVehicle(type){
   const n=type==='bus'?S.buses:S.planes;
-  S.vr[type][n-1]=type==='bus'?S.busRoute:S.airRoute;
+  S.vr[type][n-1]=bestOpen(type);
   V.push({type,gate:n-1,state:'away',t:0,dur:.2,load:0,hue:n-1,ri:S.vr[type][n-1]});
 }
-function unlockRoute(type){
-  const key=type==='bus'?'busRoute':'airRoute',prev=S[key];S[key]++;
-  S.vr[type]=S.vr[type].map(ri=>ri===prev?S[key]:ri);
-  const c=CITIES[ROUTES[type][S[key]].c];floatText(c.x,c.y-26,'Laluan dibuka!','#ffc23d','map');
+function openRoute(type,i){
+  if(isOpen(S,type,i))return;
+  S.open[type].push(i);
+  const f=ROUTES[type][i].fare;
+  S.vr[type]=S.vr[type].map(ri=>ROUTES[type][ri].fare<f?i:ri);   // move vehicles to the better-paying route
+  const c=CITIES[ROUTES[type][i].c];floatText(c.x,c.y-26,'Laluan dibuka!','#ffc23d','map');
+  fleetSig='';
 }
+/* one shop item per route, sorted by price; locked until the home station reaches the route's level */
+const routeItems=type=>ROUTES[type].map((r,i)=>({r,i})).sort((a,b)=>a.r.cost-b.r.cost).map(({r,i})=>({
+  id:'r'+type+i,
+  n:()=>(type==='bus'?'Bas ke ':'Terbang ke ')+CITIES[r.c].n,
+  d:()=>isOpen(S,type,i)?'Dibuka · '+rm(fareOf(type,i))+'/tiket'+(S.hubs[type+':'+r.c]?' · ada terminal':''):
+        'Tambang '+rm(r.fare)+' · '+r.time+' saat'+(S.term<r.lvl?' · perlu stesen Tahap '+r.lvl:'')+(type==='air'&&!S.airport?' · perlu lapangan terbang':''),
+  c:()=>r.cost,
+  lock:()=>isOpen(S,type,i)?null:S.term<r.lvl?'🔒 Tahap '+r.lvl:(type==='air'&&!S.airport)?'🔒 Lapangan':null,
+  doneTxt:'Dibuka',
+  can:()=>S.term>=r.lvl&&(type==='bus'||S.airport),
+  max:()=>isOpen(S,type,i),
+  buy:()=>openRoute(type,i)}));
 const UP={
   upTerminal:[
     {id:'term',bk:'term',n:()=>'Naik taraf stesen (Tahap '+(S.term+1)+')',d:()=>'Ruang menunggu '+qCap()+' → '+(qCap()+15)+' setiap barisan',c:cost.term,buy:()=>startBuild('term')},
@@ -911,14 +1013,14 @@ const UP={
   upBus:[
     {id:'bus',n:()=>'Beli bas',d:()=>S.buses>=S.busGates?'Bina platform dahulu':'Muatan '+BUS_CAP+' orang · ada '+S.buses,c:cost.bus,can:()=>S.buses<S.busGates,buy:()=>{S.buses++;addVehicle('bus');}},
     {id:'busGate',bk:'busGate',n:()=>'Platform bas baharu',d:()=>S.busGates+' / 6 platform',c:cost.busGate,max:()=>S.busGates>=6,buy:()=>startBuild('busGate')},
-    {id:'busRoute',n:()=>S.busRoute<BUS_ROUTES.length-1?'Laluan ke '+CITIES[BUS_ROUTES[S.busRoute+1].c].n:'Semua laluan dibuka',d:()=>'Terjauh: '+CITIES[BUS_ROUTES[S.busRoute].c].n+' · '+rm(BUS_ROUTES[S.busRoute].fare)+'/tiket',c:()=>S.busRoute<BUS_ROUTES.length-1?BUS_ROUTES[S.busRoute+1].cost:0,max:()=>S.busRoute>=BUS_ROUTES.length-1,buy:()=>unlockRoute('bus')},
   ],
   upAir:[
     {id:'airport',bk:'airport',n:()=>'Bina lapangan terbang',d:()=>'Landasan, bangunan dan satu pintu berlepas',c:cost.airport,max:()=>S.airport,buy:()=>startBuild('airport')},
     {id:'plane',n:()=>'Beli kapal terbang',d:()=>!S.airport?'Perlu lapangan terbang':S.planes>=S.planeGates?'Bina pintu berlepas dahulu':'Muatan '+AIR_CAP+' orang · ada '+S.planes,c:cost.plane,can:()=>S.airport&&S.planes<S.planeGates,buy:()=>{S.planes++;addVehicle('air');}},
     {id:'planeGate',bk:'planeGate',n:()=>'Pintu berlepas baharu',d:()=>S.planeGates+' / 4 pintu',c:cost.planeGate,can:()=>S.airport,max:()=>S.planeGates>=4,buy:()=>startBuild('planeGate')},
-    {id:'airRoute',n:()=>S.airRoute<AIR_ROUTES.length-1?'Penerbangan ke '+CITIES[AIR_ROUTES[S.airRoute+1].c].n:'Semua destinasi dibuka',d:()=>'Terjauh: '+CITIES[AIR_ROUTES[S.airRoute].c].n+' · '+rm(AIR_ROUTES[S.airRoute].fare)+'/tiket',c:()=>S.airRoute<AIR_ROUTES.length-1?AIR_ROUTES[S.airRoute+1].cost:0,can:()=>S.airport,max:()=>S.airRoute>=AIR_ROUTES.length-1,buy:()=>unlockRoute('air')},
-  ]};
+  ],
+  upBusRoutes:routeItems('bus'),
+  upAirRoutes:routeItems('air')};
 const canBuy=u=>!(u.max&&u.max())&&!(u.bk&&building(u.bk))&&(!u.can||u.can())&&S.money>=u.c();
 function buyItem(u){if(!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();cloudSoon();}
 const els={};
@@ -937,8 +1039,7 @@ function buildFleet(){
   fleetEl.innerHTML='';
   V.forEach(v=>{
     const row=document.createElement('div');row.className='fr';
-    const max=v.type==='bus'?S.busRoute:S.airRoute;
-    const opts=ROUTES[v.type].slice(0,max+1).map((r,i)=>'<option value="'+i+'">'+CITIES[r.c].n+' · '+rm(fareOf(v.type,i))+'</option>').join('');
+    const opts=openList(v.type).map(i=>'<option value="'+i+'">'+CITIES[ROUTES[v.type][i].c].n+' · '+rm(fareOf(v.type,i))+'</option>').join('');
     row.innerHTML='<b>'+(v.type==='bus'?'Bas ':'Pesawat ')+(v.gate+1)+'</b><select id="sel-'+v.type+v.gate+'" aria-label="Laluan">'+opts+'</select><span class="st"></span>';
     const sel=row.querySelector('select');sel.value=curRi(v);
     sel.addEventListener('change',()=>{S.vr[v.type][v.gate]=+sel.value;save();});
@@ -946,7 +1047,7 @@ function buildFleet(){
   });
 }
 function renderFleet(){
-  const sig=V.length+'|'+S.busRoute+'|'+S.airRoute+'|'+Object.keys(S.hubs).length;
+  const sig=V.length+'|'+S.open.bus.join(',')+'|'+S.open.air.join(',')+'|'+Object.keys(S.hubs).length+'|'+S.vr.bus.join(',')+'|'+S.vr.air.join(',');
   if(sig!==fleetSig){fleetSig=sig;buildFleet();}
   fleetEl.querySelectorAll('.fr').forEach((row,i)=>{const v=V[i];if(!v)return;
     const dest=CITIES[ROUTES[v.type][v.state==='away'||v.state==='out'?v.ri:curRi(v)].c].n;
@@ -966,13 +1067,14 @@ function renderPanel(){
   for(const id in els){const {u,n,d,btn}=els[id];
     n.textContent=u.n();d.textContent=u.d();
     const done=u.max&&u.max(), bd=u.bk&&building(u.bk);
-    btn.textContent=done?'Selesai':bd?'Dibina '+mmss(bd.end-Date.now()):rm(u.c());
+    const lk=u.lock&&u.lock();
+    btn.textContent=done?(u.doneTxt||'Selesai'):bd?'Dibina '+mmss(bd.end-Date.now()):lk||rm(u.c());
     btn.disabled=!canBuy(u);}
   renderFleet();
 }
 const rb=document.getElementById('reset');let armed=0;
 rb.addEventListener('click',()=>{if(!armed){armed=1;rb.textContent='Ketik lagi untuk padam kemajuan';rb.classList.add('armed');setTimeout(()=>{armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');},3000);return;}
-  S=fresh();makeVehicles();fleetSig='';save();pushCloud();armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');cardEl.hidden=true;renderPanel();});
+  S=fresh();normalizeS();makeVehicles();fleetSig='';save();pushCloud();armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');cardEl.hidden=true;renderPanel();});
 
 /* ---------- cloud save: Google sign-in + Firestore (saves/{uid}) ---------- */
 const FB_CONFIG={apiKey:'AIzaSyB3yQiIpPfE6UJy_JjhWenf9h5zBQDcl-E',authDomain:'bah-impian.firebaseapp.com',projectId:'bah-impian',
@@ -982,7 +1084,7 @@ const acctEl=document.getElementById('acct');
 const G_ICON='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 const ERR_MS={'auth/unauthorized-domain':'Log masuk hanya berfungsi di laman rasmi permainan (9w2mul-buh.github.io).',
   'auth/network-request-failed':'Tiada sambungan internet. Cuba lagi.','auth/popup-closed-by-user':'',
-  'auth/internal-error':'Ralat dalaman. Cuba lagi sebentar.','permission-denied':'Akses ke simpanan awan ditolak.'};
+  'auth/internal-error':'Ralat dalaman. Cuba lagi sebentar.','permission-denied':'Simpanan ditolak oleh pelayan kerana data tidak sah atau berubah terlalu cepat.'};
 const summ=s=>rm(s.money||0)+' · '+(s.total||0).toLocaleString('en-MY')+' penumpang · Tahap '+(s.term||1)+(s.airport?' · ada lapangan terbang':'');
 function renderAccount(){
   if(!acctEl)return;
@@ -1031,7 +1133,7 @@ function pushCloud(force){
   clearTimeout(cloudT);
   const uid=user.uid;
   return fb.db.collection('saves').doc(uid).set({
-    state:JSON.stringify(S),money:Math.floor(S.money),total:S.total,term:S.term,
+    state:JSON.parse(JSON.stringify(S)),   // stored as a map so the server rules can check the numbers
     savedAt:firebase.firestore.FieldValue.serverTimestamp()
   }).then(()=>{lastCloud=Date.now();cloudErr='';cloudMsg='Disimpan ke awan · '+new Date().toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit'});renderAccount();})
     .catch(e=>{showErr(e);});
@@ -1061,8 +1163,8 @@ async function onUser(u){
   try{
     const snap=await fb.db.collection('saves').doc(u.uid).get();
     let cs=null;
-    if(snap.exists){try{cs=JSON.parse(snap.data().state);}catch(_){cs=null;}}
-    const localFresh=S.total<30&&!S.airport&&S.buses<=1&&S.term<=1&&S.busRoute===0;
+    if(snap.exists){try{const st=snap.data().state;cs=typeof st==='string'?JSON.parse(st):(st&&typeof st==='object'?st:null);}catch(_){cs=null;}}
+    const localFresh=S.total<30&&!S.airport&&S.buses<=1&&S.term<=1&&S.open.bus.length<=1;
     if(!cs){cloudReady=true;await pushCloud();floatText(W/2,H*.3,'Kemajuan kini disimpan ke awan','#ffffff');}
     else if(localFresh){applyState(cs);cloudReady=true;cloudMsg='Simpanan awan dimuatkan';renderAccount();floatText(W/2,H*.3,'Selamat kembali!','#ffffff');}
     else if((cs.total||0)===S.total&&Math.floor(cs.money||0)===Math.floor(S.money)){cloudReady=true;cloudMsg='Simpanan awan sama dengan peranti ini';renderAccount();}
@@ -1105,6 +1207,13 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   requestAnimationFrame(loop);}
 setView('terminal');renderPanel();initCloud();requestAnimationFrame(loop);
 addEventListener('pagehide',save);
+/* install as an app (Android Chrome / desktop Chrome) when the browser offers it */
+let installEvt=null;const instBtn=document.getElementById('installBtn');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;instBtn.hidden=false;});
+addEventListener('appinstalled',()=>{instBtn.hidden=true;installEvt=null;});
+instBtn.addEventListener('click',async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice;}catch(_){}installEvt=null;instBtn.hidden=true;});
+if(tampered)setTimeout(()=>floatText(W/2,H*.35,'Simpanan diubah suai, jadi tidak diterima','#ff8a80'),600);
+})();
 </script>
 
 </html>
