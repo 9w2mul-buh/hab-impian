@@ -31,6 +31,13 @@ html,body{height:100%}
 [hidden]{display:none!important}
 body{background:var(--board);color:var(--ink);font-family:var(--body);padding:0}
 .lbseg{align-self:flex-start}
+.evpill{align-self:flex-start;background:linear-gradient(180deg,#ffd46b,var(--sun));color:#3a2600;font-weight:800;font-size:.8rem;border-radius:12px;padding:5px 10px;box-shadow:0 3px 0 var(--sun-dk);font-variant-numeric:tabular-nums}
+.price{display:flex;flex-direction:column;gap:10px}
+.price .pr{display:flex;flex-direction:column;gap:6px}
+.price .pt{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:.9rem}
+.price .pt span{font-weight:600;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.price .seg{box-shadow:none;background:var(--board);flex-wrap:wrap}
+.price .seg button{font-size:.82rem;padding:6px 9px}
 .lb{display:flex;flex-direction:column;gap:2px;padding:6px 10px}
 .lbr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
 .lbr:last-child{border-bottom:0}
@@ -136,6 +143,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <div class="hud-l">
     <div class="money"><b id="money">RM 0</b><span id="rate"></span></div>
     <div class="goalpill"><div class="lbl">Sasaran</div><span class="txt" id="goalTxt"></span><span class="rw" id="goalRw"></span></div>
+    <div class="evpill" id="evPill" hidden></div>
   </div>
   <div class="hud-r">
     <div class="seg" role="tablist" aria-label="Paparan">
@@ -143,6 +151,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
       <button type="button" role="tab" id="tabM" aria-selected="false">Peta</button>
     </div>
     <button type="button" class="ibtn" id="fsBtn" aria-label="Skrin penuh" title="Skrin penuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button type="button" class="ibtn" id="baseBtn" hidden title="Tukar stesen"></button>
     <button type="button" class="ibtn" id="boardBtn" aria-label="Papan pendahulu" title="Papan pendahulu">🏆</button>
     <button type="button" class="ibtn menu" id="menuBtn" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu</button>
   </div>
@@ -175,10 +184,14 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
       <div class="stats panel" id="stats"></div>
       <div class="sec">Stesen</div>
       <div id="upTerminal" class="stack"></div>
+      <div class="sec">Harga tiket</div>
+      <div class="panel price" id="priceBox"></div>
       <div class="sec">Bas</div>
       <div id="upBus" class="stack"></div>
       <div class="sec">Kapal Terbang</div>
       <div id="upAir" class="stack"></div>
+      <div class="sec">Cawangan luar negara</div>
+      <div id="upBranch" class="stack"></div>
       <div class="sec">Laluan bas</div>
       <div id="upBusRoutes" class="stack"></div>
       <div class="sec">Laluan udara</div>
@@ -233,6 +246,15 @@ const CITIES={
   twu:{n:'Tawau',...P(117.89,4.24)},
   bkk:{n:'Bangkok',...P(100.5,13.75)},
   tyo:{n:'Tokyo',x:870,y:30,off:true},
+  // international destinations beyond the map edge (arrows point the way)
+  jkt:{n:'Jakarta',x:367,y:528,off:true},
+  dps:{n:'Bali',x:682,y:528,off:true},
+  hkg:{n:'Hong Kong',x:660,y:14,off:true},
+  icn:{n:'Seoul',x:790,y:14,off:true},
+  syd:{n:'Sydney',x:880,y:528,off:true},
+  lhr:{n:'London',x:14,y:40,off:true},
+  dxb:{n:'Dubai',x:14,y:110,off:true},
+  jed:{n:'Jeddah',x:14,y:180,off:true},
 };
 /* Index order is permanent (saves store indices): only ever append. lvl = station level needed to open.
    fare = approximate real one-way economy ticket from KL (RM, 2025); time scales with real distance. */
@@ -265,15 +287,29 @@ const AIR_ROUTES=[
   {c:'btu',fare:239,time:21,cost:48000,lvl:4,hub:'Lapangan Terbang Bintulu'},
   {c:'myy',fare:259,time:23,cost:56000,lvl:4,hub:'Lapangan Terbang Miri'},
   {c:'sdk',fare:299,time:25,cost:80000,lvl:5,hub:'Lapangan Terbang Sandakan'},
-  {c:'twu',fare:299,time:25,cost:96000,lvl:5,hub:'Lapangan Terbang Tawau'}];
+  {c:'twu',fare:299,time:25,cost:96000,lvl:5,hub:'Lapangan Terbang Tawau'},
+  // international
+  {c:'sg',fare:199,time:8,cost:60000,lvl:5,hub:'Lapangan Terbang Changi'},
+  {c:'jkt',fare:299,time:16,cost:120000,lvl:6,hub:'Lapangan Terbang Soekarno-Hatta'},
+  {c:'dps',fare:399,time:22,cost:200000,lvl:7,hub:'Lapangan Terbang Ngurah Rai'},
+  {c:'hkg',fare:599,time:28,cost:400000,lvl:7,hub:'Lapangan Terbang Antarabangsa Hong Kong'},
+  {c:'icn',fare:899,time:38,cost:900000,lvl:8,hub:'Lapangan Terbang Incheon'},
+  {c:'dxb',fare:1699,time:50,cost:1500000,lvl:9,hub:'Lapangan Terbang Antarabangsa Dubai'},
+  {c:'jed',fare:1899,time:55,cost:1800000,lvl:9,hub:'Lapangan Terbang King Abdulaziz'},
+  {c:'syd',fare:1999,time:60,cost:2500000,lvl:10,hub:'Lapangan Terbang Sydney'},
+  {c:'lhr',fare:2999,time:75,cost:4000000,lvl:11,hub:'Lapangan Terbang Heathrow'}];
 const ROUTES={bus:BUS_ROUTES,air:AIR_ROUTES};
-const BUS_CAP=20, AIR_CAP=60, HUB_BONUS=1.5;
+const HUB_BONUS=1.5;
+/* vehicle size upgrades */
+const BUS_TIERS=[{n:'Bas biasa',cap:20,c:0},{n:'Bas dua tingkat',cap:40,c:60000},{n:'Bas ekspres mewah',cap:60,c:400000}];
+const AIR_TIERS=[{n:'Pesawat badan sempit',cap:60,c:0},{n:'Pesawat badan lebar',cap:180,c:500000},{n:'Pesawat A380',cap:350,c:3000000}];
+const busCap=()=>BUS_TIERS[S.busTier|0].cap, airCap=()=>AIR_TIERS[S.airTier|0].cap;
 const hubCost=(type,i)=>type==='bus'?Math.round(1200+ROUTES.bus[i].fare*90):Math.round(8000+ROUTES.air[i].fare*110);
 const hubLvl=(type,i)=>ROUTES[type][i].lvl+(type==='bus'?1:2);   // building a hub there needs a bigger home station
 const hubName=(type,i)=>ROUTES[type][i].hub||((type==='bus'?'Hentian Bas ':'Lapangan Terbang ')+CITIES[ROUTES[type][i].c].n);
 const isOpen=(s,type,i)=>!!(s.open&&s.open[type]&&s.open[type].includes(i));
-const routeUsable=(type,i)=>isOpen(S,type,i)&&(type==='bus'||S.airport);
-const openList=type=>S.open[type].filter(i=>ROUTES[type][i]).sort((a,b)=>ROUTES[type][a].fare-ROUTES[type][b].fare);
+const routeUsable=(type,i)=>isOpen(S,type,i)&&(type==='bus'||S.airport)&&ROUTES[type][i].c!==S.home;
+const openList=type=>S.open[type].filter(i=>ROUTES[type][i]&&ROUTES[type][i].c!==S.home).sort((a,b)=>ROUTES[type][a].fare-ROUTES[type][b].fare);
 const bestOpen=type=>{const l=openList(type);return l.length?l[l.length-1]:0;};
 
 const GOALS=[
@@ -292,7 +328,21 @@ const GOALS=[
   {t:'Buka semua laluan bas di Semenanjung',ok:s=>s.open&&BUS_ROUTES.every((r,i)=>r.c==='sg'||isOpen(s,'bus',i)),r:120000},
   {t:'Terbang ke Tokyo',ok:s=>isOpen(s,'air',4),r:240000},
   {t:'Jadi jutawan: RM 1,000,000',ok:s=>s.money>=1e6,r:0},
-  {t:'Jutawan sebenar: RM 10,000,000',ok:s=>s.money>=1e7,r:0}];
+  {t:'Jutawan sebenar: RM 10,000,000',ok:s=>s.money>=1e7,r:0},
+  {t:'Naik taraf ke bas dua tingkat',ok:s=>(s.busTier|0)>=1,r:100000},
+  {t:'Buka kedai & restoran',ok:s=>(s.shop|0)>=1,r:50000},
+  {t:'Naik taraf ke pesawat badan lebar',ok:s=>(s.airTier|0)>=1,r:300000},
+  {t:'Terbang ke Singapura (Changi)',ok:s=>isOpen(s,'air',17),r:100000},
+  {t:'Stesen Tahap 7 dan bina hotel',ok:s=>s.term>=7&&(s.hotel|0)>=1,r:500000},
+  {t:'Miliki 8 kapal terbang',ok:s=>s.planes>=8,r:1000000},
+  {t:'Bawa jemaah umrah ke Jeddah',ok:s=>isOpen(s,'air',23),r:2000000},
+  {t:'Naik taraf ke A380',ok:s=>(s.airTier|0)>=2,r:3000000},
+  {t:'Stesen Tahap 11: Mega Hab Impian',ok:s=>s.term>=11,r:5000000},
+  {t:'Terbang ke London',ok:s=>isOpen(s,'air',25),r:10000000},
+  {t:'Hantar 1 juta penumpang',ok:s=>s.total>=1e6,r:20000000},
+  {t:'Buka cawangan pertama di luar negara',ok:s=>Array.isArray(s.owned)&&s.owned.length>=2,r:2000000},
+  {t:'Miliki stesen di 4 negara',ok:s=>Array.isArray(s.owned)&&s.owned.length>=4,r:50000000},
+  {t:'Bilionair: RM 1,000,000,000',ok:s=>s.money>=1e9,r:0}];
 
 const fresh=()=>({money:600,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
 let S=fresh();
@@ -314,6 +364,15 @@ function normalizeS(){
   if(!S.vr.air)S.vr.air=[];
   if(!S.hubs)S.hubs={};
   if(!S.pub||typeof S.pub!=='object')S.pub={on:false,name:''};
+  if(!S.price||typeof S.price!=='object')S.price={bus:1,air:1};
+  for(const k of ['busTier','airTier','shop','hotel','apLvl'])if(!Number.isInteger(S[k])||S[k]<0)S[k]=0;
+  S.apLvl=Math.min(S.apLvl,4);
+  if(typeof S.home!=='string'||!CITIES[S.home])S.home='kl';
+  if(!S.branches||typeof S.branches!=='object')S.branches={};
+  if(!Array.isArray(S.owned))S.owned=['kl'];
+  if(!S.owned.includes(S.home))S.owned.push(S.home);
+  S.busTier=Math.min(S.busTier,2);S.airTier=Math.min(S.airTier,2);
+  for(const t of ['bus','air'])if(!Number.isInteger(S.price[t])||S.price[t]<0||S.price[t]>3)S.price[t]=1;
   if(!Array.isArray(S.build))S.build=[];
   // older saves unlocked routes in a fixed sequence (busRoute/airRoute); convert to an explicit open list
   const seq=n=>Array.from({length:(n|0)+1},(_,i)=>i);
@@ -326,13 +385,57 @@ function normalizeS(){
   for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null||!isOpen(S,'air',S.vr.air[i]))S.vr.air[i]=bestOpen('air');
 }
 normalizeS();
+/* ---------- branches: full stations in other countries; the ones you're not managing earn on their own ---------- */
+const BASES={
+  kl:{n:'Kuala Lumpur',flag:'🇲🇾',roof:'#d9643a',cost:0,lvl:0},
+  sg:{n:'Singapura',flag:'🇸🇬',roof:'#c62828',cost:5e6,lvl:8},
+  bkk:{n:'Bangkok',flag:'🇹🇭',roof:'#d4a017',cost:15e6,lvl:10},
+  jkt:{n:'Jakarta',flag:'🇮🇩',roof:'#2e7d32',cost:30e6,lvl:12}};
+const STATION_KEYS=['buses','busGates','airport','planes','planeGates','term','ads','qBus','qAir','vr','build','open','busTier','airTier','shop','hotel','apLvl','price'];
+const freshStation=()=>({buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,qBus:0,qAir:0,vr:{bus:[0],air:[]},build:[],open:{bus:[0],air:[0]},busTier:0,airTier:0,shop:0,hotel:0,apLvl:0,price:{bus:1,air:1}});
+const baseName=id=>(BASES[id]||{n:CITIES[id].n}).n;
+function branchIncome(b){ // what an unmanaged station earns per second
+  if(!b)return 0;const t=b.term|0;
+  return 40*t*t+300*(b.buses|0)*(1+(b.busTier|0))+(b.airport?2000*(b.planes|0)*(1+(b.airTier|0))*(1+(b.apLvl|0)*.25):0);
+}
+const branchesIncome=()=>Object.values(S.branches||{}).reduce((a,b)=>a+branchIncome(b),0);
+function switchBase(id){
+  if(visiting||id===S.home||!S.owned.includes(id))return;
+  const snap={};for(const k of STATION_KEYS)snap[k]=S[k];
+  S.branches[S.home]=JSON.parse(JSON.stringify(snap));
+  const tgt=S.branches[id]||freshStation();
+  for(const k of STATION_KEYS)S[k]=JSON.parse(JSON.stringify(tgt[k]));
+  delete S.branches[id];S.home=id;
+  normalizeS();makeVehicles();fleetSig='';mapFocused=false;
+  if(typeof refreshPrice==='function')refreshPrice();
+  cardEl.hidden=true;renderPanel();save();cloudSoon();
+  floatText(W/2,H*.3,'📍 Stesen '+baseName(id),'#ffffff');
+}
+function buyBranch(id){
+  const B=BASES[id];if(!B||S.owned.includes(id)||visiting)return;
+  if(S.money<B.cost||S.term<B.lvl)return;
+  S.money-=B.cost;S.owned.push(id);S.branches[id]=freshStation();
+  save();cloudSoon();switchBase(id);
+}
 let visiting=null,myS=null;            // while visiting another player, S holds their copy and myS holds ours
 const own=()=>visiting?myS:S;
 if(!S.pub)S.pub={on:false,name:''};
 const save=()=>{try{const d=JSON.stringify(own());localStorage.setItem('habImpian1',JSON.stringify({d,s:cyrb53(d+SALT)}));localStorage.setItem('habImpianSig','1');}catch(e){}};
 
-const qCap=()=>15+15*S.term;
-const rate=()=>0.45+0.35*S.ads;
+const qCap=()=>20+20*S.term;
+/* ticket price choice: cheaper fills more seats, pricier earns more per seat */
+const PRICE=[{n:'Promosi',f:.7,d:1.6},{n:'Biasa',f:1,d:1},{n:'Premium',f:1.3,d:.7},{n:'Eksklusif',f:1.7,d:.45}];
+const priceOf=t=>PRICE[(S.price&&S.price[t])??1]||PRICE[1];
+const baseRate=()=>1.2+0.6*S.ads;
+/* festive season: every few minutes, "Balik Kampung" doubles passengers for a minute */
+let evEnd=0,evNext=Date.now()+150000;
+const evMul=()=>Date.now()<evEnd?2:1;
+const busRate=()=>baseRate()*priceOf('bus').d*evMul();
+const airRate=()=>S.airport&&S.planes>0?baseRate()*.6*priceOf('air').d*evMul()*AP_LV[S.apLvl|0].mul:0;
+/* passive income */
+const shopIncome=()=>(S.shop|0)*.25*(S.qBus+S.qAir);
+const hotelIncome=()=>(S.hotel|0)*150;
+const rate=()=>busRate()+airRate();
 const cost={
   // scaled ×4 to match real-world ticket prices
   bus:()=>Math.round(560*Math.pow(1.6,S.buses-1)),
@@ -344,13 +447,13 @@ const cost={
   ads:()=>Math.round(480*Math.pow(1.55,S.ads-1)),
 };
 const rm=n=>'RM '+Math.floor(n).toLocaleString('en-MY');
-const fareOf=(type,i)=>ROUTES[type][i].fare*(S.hubs[type+':'+ROUTES[type][i].c]?HUB_BONUS:1);
+const fareOf=(type,i)=>Math.round(ROUTES[type][i].fare*(S.hubs[type+':'+ROUTES[type][i].c]?HUB_BONUS:1)*priceOf(type).f);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 
 /* ---------- construction (takes time, like a real site) ---------- */
-const BUILD_TIME={busGate:()=>10,airport:()=>25,planeGate:()=>15,term:()=>6+S.term*2};
-const BUILD_DONE={busGate:()=>S.busGates++,airport:()=>{S.airport=true;},planeGate:()=>S.planeGates++,term:()=>S.term++};
+const BUILD_TIME={busGate:()=>10,airport:()=>25,planeGate:()=>15,term:()=>6+S.term*2,apUp:()=>AP_LV[Math.min(4,(S.apLvl|0)+1)].t};
+const BUILD_DONE={busGate:()=>S.busGates++,airport:()=>{S.airport=true;},planeGate:()=>S.planeGates++,term:()=>S.term++,apUp:()=>{S.apLvl=Math.min(4,(S.apLvl|0)+1);}};
 const building=k=>S.build.find(b=>b.k===k);
 function startBuild(k){if(building(k))return;S.build.push({k,end:Date.now()+BUILD_TIME[k]()*1000});}
 
@@ -361,7 +464,15 @@ const isNarrow=()=>W<640;
 
 /* ---------- station layout (world units) ---------- */
 const ROAD_Z=11, BAY_Z=7, RUNWAY_Z=-27, GATE_Z=-15;
-const BAY_X=i=>-6+i*7.5, GATE_X=j=>-4+j*14;
+const BAY_X=i=>-6+i*7.5, GATE_X=j=>-4+j*14, MAX_BAYS=10, BASE_GATES=8;
+/* airport upgrade levels: bigger airport, more gates, more flyers */
+const AP_LV=[
+  {n:'Lapangan Terbang',mul:1},
+  {n:'Terminal 2',mul:1.3,c:1000000,lvl:7,t:30},
+  {n:'Landasan Kedua',mul:1.6,c:5000000,lvl:9,t:45},
+  {n:'Hab Antarabangsa',mul:2,c:20000000,lvl:11,t:60},
+  {n:'Aerotropolis',mul:2.5,c:80000000,lvl:13,t:90}];
+const maxGates=()=>BASE_GATES+2*Math.min(S.apLvl|0,2);
 const HOUSE={x:-24,z:4};
 const AIRT={x:-22,z:-13};
 
@@ -374,7 +485,7 @@ function makeVehicles(){
 makeVehicles();
 const curRi=v=>S.vr[v.type][v.gate];
 
-let floats=[], spawnAcc=0;
+let floats=[], spawnBus=0, spawnAir=0;
 let view='terminal', selCity='kl';
 function floatText(x,y,txt,col,v){floats.push({x,y,txt,col,t:0,view:v||'terminal'});}
 
@@ -395,8 +506,12 @@ function depart(v){
   v.state='out'; v.t=0; v.dur=v.type==='bus'?1.8:3.2;
 }
 function update(dt){
-  spawnAcc+=rate()*dt;
-  while(spawnAcc>=1){spawnAcc--;addPax(1);}
+  const tNow=Date.now();
+  if(tNow>=evNext){evEnd=tNow+60000;evNext=tNow+240000+Math.random()*120000;floatText(W/2,H*.3,'🎉 Musim Balik Kampung! Penumpang ×2','#ffc23d');}
+  S.money+=(shopIncome()+hotelIncome()+branchesIncome())*dt;
+  spawnBus+=busRate()*dt;spawnAir+=airRate()*dt;
+  while(spawnBus>=1){spawnBus--;if(S.qBus<qCap())S.qBus++;else S.lost++;}
+  while(spawnAir>=1){spawnAir--;if(S.qAir<qCap())S.qAir++;else S.lost++;}
   const now=Date.now();
   for(const b of [...S.build])if(now>=b.end){
     S.build.splice(S.build.indexOf(b),1);BUILD_DONE[b.k]();save();cloudSoon();
@@ -407,7 +522,7 @@ function update(dt){
     if(v.state==='away'&&v.t>=v.dur){v.state='in';v.t=0;v.dur=v.type==='bus'?2:3.6;}
     else if(v.state==='in'&&v.t>=v.dur){v.state='load';v.t=0;v.load=0;v.board=0;}
     else if(v.state==='load'){
-      const cap=v.type==='bus'?BUS_CAP:AIR_CAP, q=v.type==='bus'?'qBus':'qAir';
+      const cap=v.type==='bus'?busCap():airCap(), q=v.type==='bus'?'qBus':'qAir';
       v.board+=dt*(v.type==='bus'?7:12);
       while(v.board>=1&&S[q]>0&&v.load<cap){v.board--;S[q]--;v.load++;}
       if(S[q]===0)v.board=Math.min(v.board,1);
@@ -478,7 +593,7 @@ function initThree(){
   const bush=(x,z)=>{ball(.8,'#58b85a',x,.5,z,deco);ball(.6,'#6cc96b',x+.7,.4,z+.2,deco);};
   const flower=(x,z,c)=>{cyl(.05,.05,.5,'#3e8e41',x,.25,z,deco,4);ball(.18,c,x,.55,z,deco);};
   for(let x=-60;x<=90;x+=9){tree(x+Math.random()*3,17+Math.random()*4,.9+Math.random()*.4);}
-  for(let x=-70;x<=80;x+=11){tree(x+Math.random()*4,-40-Math.random()*6,1+Math.random()*.4);}
+  for(let x=-70;x<=80;x+=11){tree(x+Math.random()*4,-64-Math.random()*6,1+Math.random()*.4);}
   for(let z=-34;z<=14;z+=8){tree(-44-Math.random()*4,z,1);tree(60+Math.random()*5,z,1.1);}
   for(let i=0;i<26;i++)bush(-50+Math.random()*110,15+Math.random()*2.5);
   for(let i=0;i<60;i++)flower(-55+Math.random()*120,14.5+Math.random()*3,['#ffffff','#ffd54f','#ff8a80','#f48fb1'][i%4]);
@@ -486,15 +601,15 @@ function initThree(){
   box(220,.1,4.4,'#5b5f66',10,.05,ROAD_Z,deco,true);
   for(let x=-98;x<120;x+=4)box(2,.02,.25,'#ffe27a',x,.11,ROAD_Z,deco,true);
   box(220,.25,.9,'#d8d2c4',10,.12,ROAD_Z+2.6,deco,true);
-  box(76,.3,7.8,'#ddd6c6',4,.15,5,deco,true);                    // stone platform
-  for(let x=-33;x<41;x+=2)box(.04,.02,7.8,'#cfc7b5',x,.31,5,deco,true);
-  box(76,.05,.3,'#ffd54f',4,.32,8.7,deco,true);                   // safety line
+  box(108,.3,7.8,'#ddd6c6',20,.15,5,deco,true);                  // stone platform (room for 10 bays)
+  for(let x=-33;x<73;x+=2)box(.04,.02,7.8,'#cfc7b5',x,.31,5,deco,true);
+  box(108,.05,.3,'#ffd54f',20,.32,8.7,deco,true);                 // safety line
   // fence behind the platform
-  for(let x=-34;x<=42;x+=2.4){box(.25,1.3,.25,'#a0703f',x,.65,1,deco);}
-  box(76.5,.18,.12,'#b98250',4,1.05,1,deco);box(76.5,.18,.12,'#b98250',4,.55,1,deco);
+  for(let x=-34;x<=74;x+=2.4){box(.25,1.3,.25,'#a0703f',x,.65,1,deco);}
+  box(108.5,.18,.12,'#b98250',20,1.05,1,deco);box(108.5,.18,.12,'#b98250',20,.55,1,deco);
   // clouds
   const clouds=[];
-  for(let i=0;i<6;i++){const g=new THREE.Group();for(let k=0;k<4;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(2.2+Math.random()*1.6,10,8),new THREE.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:.95}));s.position.set(k*2.6,Math.random(),Math.random()*2);s.castShadow=true;g.add(s);}
+  for(let i=0;i<6;i++){const g=new THREE.Group();for(let k=0;k<4;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(1.5+Math.random()*1.1,10,8),new THREE.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:.7}));s.position.set(k*1.8,Math.random(),Math.random()*2);s.castShadow=true;g.add(s);}
     g.position.set(-90+i*32,26+Math.random()*6,-40+Math.random()*50);scene.add(g);clouds.push(g);}
   const staticG=new THREE.Group();scene.add(staticG);
   const vehG=new THREE.Group();scene.add(vehG);
@@ -517,7 +632,8 @@ function boardTexture(txt,bg='#7a4a26',fg='#fff3dc',w=1024,h=200){
   x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+6);
   const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;
 }
-const stationName=()=>S.term>=6?'HAB IMPIAN':S.term>=4?'TERMINAL BANDAR':S.term>=2?'HENTIAN PEKAN':'HENTIAN KAMPUNG';
+const stationName=()=>stationTier()+(S.home!=='kl'?' '+baseName(S.home).toUpperCase():'');
+const stationTier=()=>S.term>=11?'MEGA HAB IMPIAN':S.term>=8?'HAB ANTARABANGSA':S.term>=6?'HAB IMPIAN':S.term>=4?'TERMINAL BANDAR':S.term>=2?'HENTIAN PEKAN':'HENTIAN KAMPUNG';
 function lotPatch(x,z,w,d,g){
   const T=three;T.box(w,.06,d,'#b88a5a',x,.04,z,g,true);
   const dash=(x1,z1,x2,z2)=>{const L=Math.hypot(x2-x1,z2-z1),n=Math.floor(L/1.2);for(let i=0;i<n;i+=1){const t=(i+.25)/n;const px=lerp(x1,x2,t),pz=lerp(z1,z2,t);T.box(Math.abs(x2-x1)>0?.7:.18,.04,Math.abs(z2-z1)>0?.7:.18,'#ffd54f',px,.1,pz,g,true);}};
@@ -548,7 +664,8 @@ function buildHouse(g){
   T.box(2.4,.15,.9,'#e8553e',hx-.4,2.3,hz+d/2+.45,g);
   // hip roof
   const rg=new THREE.ConeGeometry(1,1,4);rg.rotateY(Math.PI/4);   // square base aligned to axes, then stretch
-  const rh=2.6, roof=new THREE.Mesh(rg,T.mat('#d9643a'));
+  const roofCol=(BASES[S.home]||BASES.kl).roof;
+  const rh=2.6, roof=new THREE.Mesh(rg,T.mat(roofCol));
   roof.scale.set((w+1.6)/Math.SQRT2,rh,(d+1.6)/Math.SQRT2);roof.position.set(hx,.5+wallH+rh/2,hz);roof.castShadow=true;g.add(roof);
   T.box(w+1.7,.25,d+1.7,'#b9502b',hx,.5+wallH+.05,hz,g);
   // sign board
@@ -561,7 +678,7 @@ function buildHouse(g){
   if(L>=5){ // clock tower
     const tx=hx-w/2+1.2,tz=hz-d/2+1.2,th=wallH+4.5;
     const tw=T.box(2.2,th,2.2,'#f6e7c8',tx,.5+th/2,tz,g);
-    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,2,4),T.mat('#d9643a'));tr.rotation.y=Math.PI/4;tr.position.set(tx,.5+th+1,tz);tr.castShadow=true;g.add(tr);
+    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,2,4),T.mat(roofCol));tr.rotation.y=Math.PI/4;tr.position.set(tx,.5+th+1,tz);tr.castShadow=true;g.add(tr);
     const tc=new THREE.Mesh(new THREE.CircleGeometry(.7,24),new THREE.MeshBasicMaterial({color:'#ffffff'}));tc.position.set(tx,th-.6,tz+1.12);g.add(tc);
     hits.push(tw);
   }
@@ -572,7 +689,7 @@ function buildHouse(g){
 function buildCanopy(g){
   const T=three,x0=BAY_X(0)-4.4,x1=BAY_X(S.busGates-1)+4.4,len=x1-x0,cx=(x0+x1)/2;
   for(let x=x0+.3;x<=x1;x+=7.5){T.box(.3,3.4,.3,'#8a5a35',x,1.85,2.6,g);T.box(.3,3.4,.3,'#8a5a35',x,1.85,5.4,g);}
-  T.box(len,.3,4,'#d9643a',cx,3.7,4,g);T.box(len+.2,.18,4.2,'#b9502b',cx,3.5,4,g);
+  T.box(len,.3,4,(BASES[S.home]||BASES.kl).roof,cx,3.7,4,g);T.box(len+.2,.18,4.2,'#b9502b',cx,3.5,4,g);
   for(let i=0;i<S.busGates;i++){const bx=BAY_X(i);
     T.box(2.6,.18,.7,'#a0703f',bx-1.5,.85,3.4,g);T.box(2.6,.6,.12,'#a0703f',bx-1.5,1.2,3.05,g);
     for(const s of [-1,1])T.box(.12,.5,.6,'#6b3f1f',bx-1.5+s*1.1,.5,3.4,g);
@@ -588,29 +705,48 @@ function buildAirport(g){
   T.box(260,.08,6.5,'#646a73',20,.05,RUNWAY_Z,g,true);
   for(let x=-110;x<150;x+=6)T.box(3,.02,.3,'#ffffff',x,.1,RUNWAY_Z,g,true);
   for(const s of [-1,1])T.box(260,.02,.18,'#ffffff',20,.1,RUNWAY_Z+s*2.9,g,true);
-  const ax0=-32,ax1=GATE_X(3)+8,az0=RUNWAY_Z+3.25,az1=-6.5;
+  const ax0=-32,ax1=GATE_X(maxGates()-1)+8,az0=RUNWAY_Z+3.25,az1=-6.5;
   T.box(ax1-ax0,.06,az1-az0,'#bfc6cf',(ax0+ax1)/2,.04,(az0+az1)/2,g,true);
   for(let j=0;j<S.planeGates;j++){const gx=GATE_X(j);
     T.box(.2,.02,8,'#ffd54f',gx-6,.09,GATE_Z,g,true);T.box(.2,.02,8,'#ffd54f',gx+6,.09,GATE_Z,g,true);
     T.box(12,.02,.2,'#ffd54f',gx,.09,GATE_Z+4,g,true);
     // stair truck
     T.box(2.2,1,1.4,'#f6f6f6',gx+2.4,.6,GATE_Z+2.6,g);T.box(.9,1.5,.9,'#e8553e',gx+3.3,1.3,GATE_Z+2.6,g);}
-  // air terminal: small, friendly, modern
-  const x=AIRT.x,z=AIRT.z;
-  const at=T.box(12,4.2,7,'#ffffff',x,2.1,z,g);
-  T.box(12.05,1.8,7.05,'#8fcbe8',x,2.4,z,g,true);
-  T.box(13,.4,8,'#2d84d6',x,4.4,z,g);
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,1.1),new THREE.MeshBasicMaterial({map:boardTexture('LAPANGAN TERBANG','#2d84d6','#ffffff')}));
-  sign.position.set(x,5.2,z+3.6);g.add(sign);
-  T.box(8.2,1.3,.2,'#2d84d6',x,5.2,z+3.45,g,true);
-  // control tower
-  const tx=-35,tz=-21;
-  T.cyl(.9,1.2,10,'#f3f3f3',tx,5,tz,g);
-  const cab=new THREE.Mesh(new THREE.CylinderGeometry(2,1.5,1.8,10),new THREE.MeshLambertMaterial({color:'#5fa9db'}));cab.position.set(tx,10.9,tz);cab.castShadow=true;g.add(cab);
-  T.cyl(2.2,2.2,.4,'#2d84d6',tx,12,tz,g,10);
+  // air terminal: grows taller with each airport upgrade
+  const AL=S.apLvl|0,x=AIRT.x,z=AIRT.z,th=4.2+AL*1.6;
+  const at=T.box(12,th,7,'#ffffff',x,th/2,z,g);
+  for(let y=2.4;y<th-.6;y+=2.2)T.box(12.05,1.6,7.05,'#8fcbe8',x,y,z,g,true);
+  T.box(13,.4,8,'#2d84d6',x,th+.2,z,g);
+  if(AL>=3){const dome=new THREE.Mesh(new THREE.SphereGeometry(3.2,20,12,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:'#9fd3ec',transparent:true,opacity:.85}));dome.position.set(x,th+.4,z);dome.castShadow=true;g.add(dome);}
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,1.1),new THREE.MeshBasicMaterial({map:boardTexture(AL>=3?'LAPANGAN TERBANG ANTARABANGSA':'LAPANGAN TERBANG','#2d84d6','#ffffff')}));
+  sign.position.set(x,th+1,z+3.6);g.add(sign);
+  T.box(8.2,1.3,.2,'#2d84d6',x,th+1,z+3.45,g,true);
+  // control tower (taller from Hab Antarabangsa)
+  const tx=-35,tz=-21,tH=10+(AL>=3?6:0);
+  T.cyl(.9,1.2,tH,'#f3f3f3',tx,tH/2,tz,g);
+  const cab=new THREE.Mesh(new THREE.CylinderGeometry(2,1.5,1.8,10),new THREE.MeshLambertMaterial({color:'#5fa9db'}));cab.position.set(tx,tH+.9,tz);cab.castShadow=true;g.add(cab);
+  T.cyl(2.2,2.2,.4,'#2d84d6',tx,tH+2,tz,g,10);
+  const hits=[at,sign];
+  // Terminal 2 across the runway
+  if(AL>=1){const t2x=-8,t2z=-52,w2=26+(AL>=4?18:0),h2=5+(AL>=3?2:0);
+    T.box(w2+6,.06,14,'#bfc6cf',t2x,.04,t2z+2,g,true);
+    T.box(6,.06,16,'#bfc6cf',t2x+8,.04,-37.5,g,true);   // taxiway to the runway
+    const t2=T.box(w2,h2,8,'#ffffff',t2x,h2/2,t2z,g);hits.push(t2);
+    T.box(w2+.05,1.8,8.05,'#8fcbe8',t2x,2.6,t2z,g,true);
+    T.box(w2+1,.4,9,'#e8553e',t2x,h2+.2,t2z,g);
+    const s2=new THREE.Mesh(new THREE.PlaneGeometry(9,1.2),new THREE.MeshBasicMaterial({map:boardTexture('TERMINAL 2','#e8553e','#ffffff')}));s2.position.set(t2x,h2+1.1,t2z+4.1);g.add(s2);
+    T.box(9.2,1.4,.2,'#e8553e',t2x,h2+1.1,t2z+3.95,g,true);
+    if(AL>=4){for(const s of [-1,1]){const tw=T.box(4,h2+9,4,'#e9eef6',t2x+s*(w2/2+3),(h2+9)/2,t2z,g);T.box(4.05,h2+8,4.05,'#8fcbe8',t2x+s*(w2/2+3),(h2+9)/2,t2z,g,true);}}
+  }
+  // second runway
+  if(AL>=2){const rz=RUNWAY_Z-11;
+    T.box(260,.08,6.5,'#5c626b',20,.05,rz,g,true);
+    for(let x2=-110;x2<150;x2+=6)T.box(3,.02,.3,'#ffffff',x2,.1,rz,g,true);
+    for(const s of [-1,1])T.box(260,.02,.18,'#ffffff',20,.1,rz+s*2.9,g,true);}
   // windsock
   T.cyl(.06,.06,3,'#888',ax1+4,1.5,RUNWAY_Z+5,g,6);const sock=T.cyl(.25,.4,1.4,'#ff7a2f',ax1+4.7,2.8,RUNWAY_Z+5,g,8);sock.rotation.z=Math.PI/2;
-  return [at,sign];
+  if(building('apUp'))scaffold(-8,-52,26,9,5,g);
+  return hits;
 }
 function buildStatic(){
   const T=three,g=T.staticG;
@@ -621,17 +757,54 @@ function buildStatic(){
   if(S.airport)T.airHit=buildAirport(g);
   // lots & sites
   const nb=S.busGates;
-  if(nb<6){const bx=BAY_X(nb);if(building('busGate'))scaffold(bx,BAY_Z-1,6,5,3,g);else lotPatch(bx,BAY_Z-1,6.4,5.4,g);}
+  if(nb<MAX_BAYS){const bx=BAY_X(nb);if(building('busGate'))scaffold(bx,BAY_Z-1,6,5,3,g);else lotPatch(bx,BAY_Z-1,6.4,5.4,g);}
   if(!S.airport){if(building('airport'))scaffold(-8,-15,28,12,3.2,g);else lotPatch(-8,-15,30,14,g);}
-  else if(S.planeGates<4){const gx=GATE_X(S.planeGates);if(building('planeGate'))scaffold(gx,GATE_Z,10,7,2.6,g);else lotPatch(gx,GATE_Z,11,8,g);}
+  else if(S.planeGates<maxGates()){const gx=GATE_X(S.planeGates);if(building('planeGate'))scaffold(gx,GATE_Z,10,7,2.6,g);else lotPatch(gx,GATE_Z,11,8,g);}
   if(building('term'))scaffold(HOUSE.x,HOUSE.z,10+Math.min(S.term,6)*.6,7.5,(S.term>=3?5.6:3.4)+3.2,g);
+  buildExtras(g);
   T.sig=sceneSig();
 }
-const sceneSig=()=>[S.airport,S.busGates,S.planeGates,S.term,S.build.map(b=>b.k).sort().join('-')].join('|');
-function makeBus(col){
+/* growth buildings around the station: hotel, car park, mall, kiosks */
+function buildExtras(g){
+  const T=three,L=S.term;
+  if((S.shop|0)>0){ // kiosks along the platform back
+    const cols=['#e8553e','#2a9d8f','#f4a261','#7a5cb0','#2d84d6'];
+    for(let i=0;i<Math.min(S.shop,3);i++){const kx=-15.4+i*2.2;
+      T.box(2,1.6,1.4,'#f6e7c8',kx,1.1,1.9,g);T.box(2.3,.25,1.8,cols[i%cols.length],kx,2.05,2.1,g);}
+  }
+  if((S.hotel|0)>0){ // hotel tower grows with its level
+    const hx=-40,hz=-4,fl=3+S.hotel*1.2,hh=fl;
+    T.box(7,hh,6,'#fff3e0',hx,hh/2,hz,g);
+    for(let y=1.4;y<hh-.6;y+=1.2)for(const s of [-1,1]){T.box(2.2,.6,.08,'#7fb6d8',hx+s*1.8,y,hz+3.02,g,true);T.box(.08,.6,2.2,'#7fb6d8',hx+3.52,y,hz+s*1.4,g,true);}
+    T.box(7.6,.5,6.6,'#c0663a',hx,hh+.25,hz,g);
+    const s=new THREE.Mesh(new THREE.PlaneGeometry(5,1),new THREE.MeshBasicMaterial({map:boardTexture('HOTEL','#c0663a','#ffffff')}));s.position.set(hx,hh+1.2,hz+2.9);g.add(s);
+    T.box(5.2,1.2,.15,'#c0663a',hx,hh+1.2,hz+2.8,g,true);
+  }
+  if(L>=9){ // car park with parked cars
+    const px=-45,pz=6;T.box(11,.08,7,'#7c8089',px,.06,pz,g,true);
+    const cc=['#e8553e','#2d84d6','#f6f6f6','#2a9d8f','#ffc23d','#3b4a6b'];
+    for(let i=0;i<5;i++)for(let r=0;r<2;r++){T.box(.12,.02,2.4,'#ffffff',px-5+i*2.2,.11,pz-2+r*3.6,g,true);
+      if((i+r)%3!==2){T.box(1.4,.6,2,cc[(i*2+r)%cc.length],px-3.9+i*2.2,.45,pz-2+r*3.6,g);T.box(1.1,.4,1.1,'#cfe3f7',px-3.9+i*2.2,.95,pz-2.2+r*3.6,g);}}
+  }
+  if(L>=11){ // glass shopping mall
+    const mx=-49,mz=-15;
+    T.box(12,5,10,'#e9eef6',mx,2.5,mz,g);
+    T.box(12.05,2.2,10.05,'#8fcbe8',mx,2.8,mz,g,true);
+    T.box(12.6,.4,10.6,'#7a5cb0',mx,5.2,mz,g);
+    const s=new THREE.Mesh(new THREE.PlaneGeometry(7,1.1),new THREE.MeshBasicMaterial({map:boardTexture('PUSAT BELI-BELAH','#7a5cb0','#ffffff')}));s.position.set(mx,6,mz+5.1);g.add(s);
+    T.box(7.2,1.3,.15,'#7a5cb0',mx,6,mz+4.95,g,true);
+  }
+}
+const sceneSig=()=>[S.home,S.airport,S.busGates,S.planeGates,S.term,S.shop|0,S.hotel|0,S.apLvl|0,S.build.map(b=>b.k).sort().join('-')].join('|');
+function makeBus(col,tier=0){
   const T=three,g=new THREE.Group(),box=T.box;
   box(5.4,1.9,2.3,col,0,1.45,0,g);
-  box(5.3,.3,2.2,'#ffffff',0,2.55,0,g);
+  if(tier>=1){ // upper deck
+    box(5.4,1.5,2.3,col,0,3.1,0,g);
+    const w2=new THREE.Mesh(new THREE.BoxGeometry(4.9,.75,2.36),T.mat('#2f4f6f'));w2.position.set(-.1,3.2,0);g.add(w2);
+    box(5.3,.3,2.2,tier>=2?'#ffc23d':'#ffffff',0,4,0,g);
+    if(tier>=2)box(5.46,.18,2.36,'#ffc23d',0,2.4,0,g,true);
+  } else box(5.3,.3,2.2,'#ffffff',0,2.55,0,g);
   box(5.44,.3,2.34,'#ffffff',0,.85,0,g);
   const win=T.mat('#2f4f6f');
   const w=new THREE.Mesh(new THREE.BoxGeometry(4.2,.8,2.36),win);w.position.set(-.4,1.85,0);g.add(w);
@@ -641,7 +814,7 @@ function makeBus(col){
   for(const [x,z] of [[1.7,1.1],[1.7,-1.1],[-1.7,1.1],[-1.7,-1.1]]){const wh=new THREE.Mesh(wg,wm);wh.rotation.x=Math.PI/2;wh.position.set(x,.45,z);wh.castShadow=true;g.add(wh);}
   return g;
 }
-function makePlane(col){
+function makePlane(col,tier=0){
   const T=three,g=new THREE.Group(),white=T.mat('#fbfcff');
   const f=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,7,16),white);f.rotation.z=Math.PI/2;f.castShadow=true;g.add(f);
   const nose=new THREE.Mesh(new THREE.SphereGeometry(.85,16,12),white);nose.scale.set(1.6,1,1);nose.position.x=3.5;nose.castShadow=true;g.add(nose);
@@ -655,13 +828,19 @@ function makePlane(col){
   const eg=new THREE.CylinderGeometry(.32,.32,1.3,12),em=T.mat('#8592a8');
   for(const z of [2,-2]){const e=new THREE.Mesh(eg,em);e.rotation.z=Math.PI/2;e.position.set(.6,-.7,z);e.castShadow=true;g.add(e);}
   for(const [x,z] of [[2.6,0],[-.3,.8],[-.3,-.8]]){T.box(.16,.7,.16,'#555',x,-1.05,z,g,true);}
+  if(tier>=1)for(const z of [3.4,-3.4]){const e=new THREE.Mesh(eg,em);e.rotation.z=Math.PI/2;e.position.set(.2,-.55,z);e.castShadow=true;g.add(e);}
+  if(tier>=2){ // A380 upper deck hump with its own window row
+    const hump=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,4.4,14),white);hump.rotation.z=Math.PI/2;hump.scale.set(1,1,.85);hump.position.set(1.4,.75,0);hump.castShadow=true;g.add(hump);
+    T.box(4,.12,1.22,'#2f4f6f',1.4,.95,0,g,true);
+  }
+  if(tier){const s=[1,1.25,1.45][tier];g.scale.set(s,s,s);}
   return g;
 }
 /* orthographic iso camera: fills any screen; drag pans, pinch/wheel zooms */
 function viewH(){const a=W/H;return Math.max(30,26/a)/camZoom;}
 function applyCam(){
   const cam=three.camera,vh=viewH(),vw=vh*W/H;
-  camT.x=clamp(camT.x,-40,50);camT.z=clamp(camT.z,-32,14);
+  camT.x=clamp(camT.x,-55,105);camT.z=clamp(camT.z,-58,14);
   cam.left=-vw/2;cam.right=vw/2;cam.top=vh/2;cam.bottom=-vh/2;
   cam.position.set(camT.x+ISO.x,ISO.y,camT.z+ISO.z);cam.lookAt(camT.x,0,camT.z);cam.updateProjectionMatrix();
   three.sun.position.set(camT.x-25,50,camT.z+35);three.sun.target.position.set(camT.x,0,camT.z);
@@ -675,8 +854,10 @@ function render3D(dt,now){
   for(const c of T.clouds){c.position.x+=dt*1.3;if(c.position.x>110)c.position.x=-110;}
   for(const ch of [...T.vehG.children])if(!V.includes(ch.userData.v))T.vehG.remove(ch);
   for(const v of V){
-    if(!v.mesh||!T.vehG.children.includes(v.mesh)){v.mesh=v.type==='bus'?makeBus(busCols[v.hue%busCols.length]):makePlane(tailCols[v.hue%tailCols.length]);
-      v.mesh.traverse(o=>{o.userData.v=v;});T.vehG.add(v.mesh);}
+    const tier=v.type==='bus'?(S.busTier|0):(S.airTier|0);
+    if(v.mesh&&v.mesh.userData.tier!==tier){T.vehG.remove(v.mesh);v.mesh=null;}   // rebuild after a size upgrade
+    if(!v.mesh||!T.vehG.children.includes(v.mesh)){v.mesh=v.type==='bus'?makeBus(busCols[v.hue%busCols.length],tier):makePlane(tailCols[v.hue%tailCols.length],tier);
+      v.mesh.traverse(o=>{o.userData.v=v;});v.mesh.userData.tier=tier;T.vehG.add(v.mesh);}
     const p=pos(v);
     if(!p){v.mesh.visible=false;continue;}
     v.mesh.visible=true;
@@ -725,9 +906,10 @@ let pinsScr=[];
 function lotList(){
   const L=[];
   if(visiting)return L;
-  if(S.busGates<6)L.push({id:'busGate',x:BAY_X(S.busGates),y:1.2,z:BAY_Z-1,label:'Platform baharu'});
+  if(S.busGates<MAX_BAYS)L.push({id:'busGate',x:BAY_X(S.busGates),y:1.2,z:BAY_Z-1,label:'Platform baharu'});
   if(!S.airport)L.push({id:'airport',x:-8,y:1.2,z:-15,label:'Lapangan terbang'});
-  else if(S.planeGates<4)L.push({id:'planeGate',x:GATE_X(S.planeGates),y:1.2,z:GATE_Z,label:'Pintu berlepas'});
+  if(S.airport&&(S.apLvl|0)<4&&S.term>=AP_LV[(S.apLvl|0)+1].lvl)L.push({id:'apUp',x:-8,y:3,z:-52,label:'Besarkan lapangan terbang'});
+  if(S.airport&&S.planeGates<maxGates())L.push({id:'planeGate',x:GATE_X(S.planeGates),y:1.2,z:GATE_Z,label:'Pintu berlepas'});
   L.push({id:'term',x:HOUSE.x,y:(S.term>=3?5.6:3.4)+4.4,z:HOUSE.z,label:'Naik taraf stesen'});
   return L;
 }
@@ -739,8 +921,8 @@ function drawOverlay(now){
   let s=toScreenW(-13.5,2.6,5.8);tag((n?'Bas ':'Menunggu bas ')+S.qBus+'/'+qCap(),s.x,s.y,'#ffffff','#123c3a');
   if(S.airport){s=toScreenW(AIRT.x-2.6,2.6,-6.5);tag((n?'Terbang ':'Menunggu penerbangan ')+S.qAir+'/'+qCap(),s.x,s.y,'#ffffff','#123c3a');}
   for(const v of V){if(v.state!=='load')continue;const p=pos(v);
-    s=toScreenW(p.x,v.type==='bus'?3.6:3.6,p.z);
-    const cap=v.type==='bus'?BUS_CAP:AIR_CAP;
+    s=toScreenW(p.x,v.type==='bus'?((S.busTier|0)?5:3.6):3.6+(S.airTier|0)*.9,p.z);
+    const cap=v.type==='bus'?busCap():airCap();
     tag(v.load+'/'+cap+(n?'':' · ketik untuk berlepas'),s.x,s.y,v.load>=cap*.6?'#2ec27e':'#ffc23d','#123c3a',11);}
   pinsScr=[];
   const nowMs=Date.now();
@@ -758,15 +940,15 @@ function mapXform(){
   const portrait=W/H<1.2;
   const base=portrait?H/PH*.9:Math.min(W/PW,H/PH);
   const m=base*mapZoom, cw=PW*m, ch=PH*m;
-  if(!mapFocused){mapFocused=true;mapPan.x=(PW/2-CITIES.kl.x)*m*(portrait?1:0);}
+  if(!mapFocused){mapFocused=true;mapPan.x=(PW/2-CITIES[S.home].x)*m*(portrait?1:0);}
   const rx=Math.max(0,(cw-W)/2), ry=Math.max(0,(ch-H)/2);
   mapPan.x=clamp(mapPan.x,-rx,rx);mapPan.y=clamp(mapPan.y,-ry,ry);
   MX={m,ox:(W-cw)/2+mapPan.x,oy:(H-ch)/2+mapPan.y};
 }
 function routePath(type,i){
   const r=ROUTES[type][i];
-  if(type==='bus')return{kind:'poly',pts:r.via.map(k=>CITIES[k])};
-  const a=CITIES.kl,b=CITIES[r.c],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+  if(type==='bus'){const via=S.home==='kl'?r.via:[S.home,...r.via];return{kind:'poly',pts:via.map(k=>CITIES[k])};}
+  const a=CITIES[S.home],b=CITIES[r.c],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
   let nx=-dy/L,ny=dx/L; if(ny>0){nx=-nx;ny=-ny;}
   return{kind:'arc',a,b,c:{x:mx+nx*L*.22,y:my+ny*L*.22}};
 }
@@ -881,13 +1063,13 @@ function getMapCache(need){
   return mapCache={c,s};
 }
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapCache=null;});
-function drawMapPin(c,isHome,open,s,sel){
+function drawMapPin(c,isHome,open,s,sel,roof,active=true){
   ctx.save();ctx.translate(c.x,c.y);ctx.scale(s,s);
   ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(1.5,1,isHome?13:6,isHome?4.5:2.4,0,0,7);ctx.fill();
   if(isHome){
-    ctx.fillStyle='#ffc23d';ctx.beginPath();ctx.arc(0,-13,15,0,7);ctx.fill();
+    ctx.fillStyle=active?'#ffc23d':'#ffffff';ctx.beginPath();ctx.arc(0,-13,active?15:12,0,7);ctx.fill();
     ctx.fillStyle='#f6e7c8';rr(-8,-14,16,11,2);ctx.fill();
-    ctx.fillStyle='#d9643a';ctx.beginPath();ctx.moveTo(-11,-13);ctx.lineTo(0,-22);ctx.lineTo(11,-13);ctx.closePath();ctx.fill();
+    ctx.fillStyle=roof||'#d9643a';ctx.beginPath();ctx.moveTo(-11,-13);ctx.lineTo(0,-22);ctx.lineTo(11,-13);ctx.closePath();ctx.fill();
     ctx.fillStyle='#6b3f1f';ctx.fillRect(-2,-9,4,6);
   } else {
     const col=open?'#e8553e':'#9db3ab';
@@ -929,23 +1111,24 @@ function drawMap(t){
     ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(ang);ctx.scale(pk,pk);ctx.fillStyle='rgba(0,0,0,.25)';rr(-9,-3,20,10,4);ctx.fill();
     ctx.fillStyle=busCols[v.hue%busCols.length];rr(-10,-6,20,10,4);ctx.fill();ctx.fillStyle='#fff';rr(-10,-6,20,3,2);ctx.fill();ctx.fillStyle='#2f4f6f';rr(4,-3,4,6,1);ctx.fill();ctx.restore();}
   for(const id in CITIES){const c=CITIES[id];
-    const isHome=id==='kl', sel=id===selCity;
+    const active=id===S.home, isHome=active||S.owned.includes(id), sel=id===selCity;
     const bi=BUS_ROUTES.findIndex(r=>r.c===id), ai=AIR_ROUTES.findIndex(r=>r.c===id);
     const open=isHome||(bi>=0&&routeUsable('bus',bi))||(ai>=0&&routeUsable('air',ai));
     if(sel){ctx.fillStyle='rgba(255,194,61,.35)';ctx.beginPath();ctx.ellipse(c.x,c.y,(isHome?20:12)*pk,(isHome?8:5)*pk,0,0,7);ctx.fill();}
-    drawMapPin(c,isHome,open,pk,sel);
+    drawMapPin(c,isHome,open,pk,sel,(BASES[id]||BASES.kl).roof,active);
     const left=['jb','mlk','pg','aor','kgr','lgk','srb'].includes(id)&&!(nar&&sel);
     const showLabel=nar?(sel||isHome):(open||sel||isHome);
     const fs=(isHome?14:11.5)*K*(sel?1.08:1);
     const off=(isHome?18:10)*pk, ly=c.y-(isHome?13:14)*pk+(id==='sg'?16*pk:0);
     let lx=left?c.x-off:c.x+off;
-    const label=nar&&isHome&&!sel?'KL':(c.off?'↗ ':'')+c.n+(isHome&&!nar?' · Hab Impian':'')+(open?'':' 🔒');
+    const label=nar&&isHome&&!sel?(BASES[id]?BASES[id].flag:'')+(id==='kl'?'KL':c.n):(c.off?'↗ ':'')+c.n+(isHome&&!nar?(active?' · Stesen anda':' · Cawangan'):'')+(open?'':' 🔒');
     let px=lx,pw=0;
     if(showLabel){const r=pill(label,lx,ly,fs,open?'#123c3a':'#55706a',sel?'#ffe7a3':'rgba(255,255,255,.93)',!left);px=r.x0;pw=r.w;}
     let k=0;const bk=K*.95;
     const badge=(txt,col)=>{const w=22*bk,h=14*bk,x0=left?(showLabel?px:lx)-(k+1)*(w+3*bk):(showLabel?px+pw+3*bk:lx)+k*(w+3*bk);
       ctx.fillStyle=col;rr(x0,ly-h/2,w,h,h/2);ctx.fill();ctx.fillStyle='#123c3a';ctx.font='800 '+(9*bk)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x0+w/2,ly+bk*.5);ctx.textBaseline='alphabetic';k++;};
-    if(isHome){badge('BAS','#ffc23d');if(S.airport)badge('✈','#9fd3ff');}
+    if(active){badge('BAS','#ffc23d');if(S.airport)badge('✈','#9fd3ff');}
+    else if(isHome){badge('T'+((S.branches[id]&&S.branches[id].term)|0),'#ffffff');}
     else{if(S.hubs['bus:'+id])badge('BAS','#ffc23d');if(S.hubs['air:'+id])badge('✈','#9fd3ff');}
   }
   for(const {v,pt,q,ang:a0} of trips){if(v.type!=='air')continue;
@@ -973,8 +1156,16 @@ function drawFloats(){
 const cardEl=document.getElementById('card');
 function cityInfo(id){
   const c=CITIES[id];
-  if(id==='kl')return{h:'Kuala Lumpur · Hab Impian',p:'Stesen anda. Semua bas dan kapal terbang bertolak dari sini. Ketik bandar lain untuk bina hab di sana.',rows:[]};
+  if(id===S.home)return{h:c.n+' · Stesen anda',p:'Stesen yang sedang diurus. Semua bas dan kapal terbang bertolak dari sini. Ketik bandar lain untuk bina hab atau buka cawangan.',rows:[]};
   const rows=[];const notes=[];
+  // branch actions come first: switch to an owned station, or buy a new one abroad
+  if(S.owned.includes(id)){
+    const b=S.branches[id];
+    rows.push({kind:'switch',id,name:'Pergi ke stesen '+c.n,d:'Cawangan Tahap '+((b&&b.term)|0)+' · menjana '+rm(branchIncome(b))+'/saat bila tidak diurus'});
+  } else if(BASES[id]){
+    const B=BASES[id];
+    rows.push({kind:'branch',id,name:B.flag+' Buka cawangan di '+B.n,d:'Stesen baharu dengan bas & lapangan terbang sendiri'+(S.term<B.lvl?' · perlu stesen Tahap '+B.lvl:'')});
+  }
   for(const type of ['bus','air']){
     const i=ROUTES[type].findIndex(r=>r.c===id);if(i<0)continue;
     const r=ROUTES[type][i],kind=type==='bus'?'Laluan bas':'Penerbangan';
@@ -995,7 +1186,7 @@ function renderCity(){
   cardMode={kind:'city'};
   const info=cityInfo(selCity);
   cardEl.innerHTML='<button type="button" class="x" data-close aria-label="Tutup">✕</button><h2></h2><p></p>'+info.rows.map(r=>'<div class="row"><div><div class="n"></div><div class="d"></div></div><button type="button" class="buy" '+
-    (r.kind==='route'?'data-route="'+r.type+':'+r.i+'"':'data-hub="'+r.key+'" data-lvl="'+r.lvl+'" data-cost="'+(r.built?-1:hubCost(r.type,r.i))+'"')+'></button></div>').join('');
+    (r.kind==='switch'?'data-switch="'+r.id+'"':r.kind==='branch'?'data-branch="'+r.id+'"':r.kind==='route'?'data-route="'+r.type+':'+r.i+'"':'data-hub="'+r.key+'" data-lvl="'+r.lvl+'" data-cost="'+(r.built?-1:hubCost(r.type,r.i))+'"')+'></button></div>').join('');
   cardEl.querySelector('h2').textContent=info.h;cardEl.querySelector('p').textContent=info.p;
   cardEl.querySelectorAll('.row').forEach((el,k)=>{const r=info.rows[k];el.querySelector('.n').textContent=r.name;el.querySelector('.d').textContent=r.d;});
   cardEl.hidden=false;refreshCard();
@@ -1003,7 +1194,8 @@ function renderCity(){
 const LOT_TEXT={busGate:'Tapak kosong untuk platform bas. Lebih banyak platform bermakna lebih banyak bas boleh menunggu serentak.',
   airport:'Tanah lapang di belakang stesen. Bina landasan dan bangunan lapangan terbang untuk mula membeli kapal terbang.',
   planeGate:'Tapak untuk pintu berlepas baharu. Setiap pintu memuatkan satu kapal terbang.',
-  term:'Besarkan bangunan stesen supaya lebih ramai penumpang boleh menunggu.'};
+  term:'Besarkan bangunan stesen supaya lebih ramai penumpang boleh menunggu.',
+  apUp:'Besarkan lapangan terbang: terminal baharu, landasan kedua dan lebih banyak pintu berlepas. Lebih ramai orang memilih untuk terbang.'};
 function renderLot(id){
   cardMode={kind:'lot',id};
   const u=els[id].u;
@@ -1019,6 +1211,9 @@ function refreshCard(){
     if(k<0){b.textContent='Siap';b.disabled=true;}
     else if(S.term<l){b.textContent='🔒 Tahap '+l;b.disabled=true;}
     else{b.textContent=rm(k);b.disabled=S.money<k;}});
+  cardEl.querySelectorAll('button[data-switch]').forEach(b=>{b.textContent='Pergi';b.disabled=!!visiting;});
+  cardEl.querySelectorAll('button[data-branch]').forEach(b=>{const B=BASES[b.dataset.branch];
+    if(S.term<B.lvl){b.textContent='🔒 Tahap '+B.lvl;b.disabled=true;}else{b.textContent='Buka · '+rm(B.cost);b.disabled=S.money<B.cost||!!visiting;}});
   cardEl.querySelectorAll('button[data-route]').forEach(b=>{const [t,i]=b.dataset.route.split(':'),u=els['r'+t+i].u,lk=u.lock();
     b.textContent=lk||('Buka · '+rm(u.c()));b.disabled=!canBuy(u);});
   const b=cardEl.querySelector('button[data-buy]');
@@ -1033,6 +1228,10 @@ cardEl.addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){cardEl.hidden=true;return;}
   const bb=e.target.closest('button[data-buy]');
   if(bb&&!bb.disabled){buyItem(els[bb.dataset.buy].u);cardEl.hidden=true;return;}
+  const sw=e.target.closest('button[data-switch]');
+  if(sw){if(!sw.disabled)switchBase(sw.dataset.switch);return;}
+  const br=e.target.closest('button[data-branch]');
+  if(br){if(!br.disabled)buyBranch(br.dataset.branch);return;}
   const rb2=e.target.closest('button[data-route]');
   if(rb2){if(!rb2.disabled){const [t,i]=rb2.dataset.route.split(':');buyItem(els['r'+t+i].u);renderCity();}return;}
   const b=e.target.closest('button[data-hub]');if(!b||b.disabled)return;
@@ -1140,27 +1339,71 @@ const routeItems=type=>ROUTES[type].map((r,i)=>({r,i})).sort((a,b)=>a.r.cost-b.r
   d:()=>isOpen(S,type,i)?'Dibuka · '+rm(fareOf(type,i))+'/tiket'+(S.hubs[type+':'+r.c]?' · ada terminal':''):
         'Tambang '+rm(r.fare)+' · '+r.time+' saat'+(S.term<r.lvl?' · perlu stesen Tahap '+r.lvl:'')+(type==='air'&&!S.airport?' · perlu lapangan terbang':''),
   c:()=>r.cost,
-  lock:()=>isOpen(S,type,i)?null:S.term<r.lvl?'🔒 Tahap '+r.lvl:(type==='air'&&!S.airport)?'🔒 Lapangan':null,
+  lock:()=>r.c===S.home?'🏠 Di sini':isOpen(S,type,i)?null:S.term<r.lvl?'🔒 Tahap '+r.lvl:(type==='air'&&!S.airport)?'🔒 Lapangan':null,
   doneTxt:'Dibuka',
-  can:()=>S.term>=r.lvl&&(type==='bus'||S.airport),
+  can:()=>r.c!==S.home&&S.term>=r.lvl&&(type==='bus'||S.airport),
   max:()=>isOpen(S,type,i),
   buy:()=>openRoute(type,i)}));
 const UP={
   upTerminal:[
     {id:'term',bk:'term',n:()=>'Naik taraf stesen (Tahap '+(S.term+1)+')',d:()=>'Ruang menunggu '+qCap()+' → '+(qCap()+15)+' setiap barisan',c:cost.term,buy:()=>startBuild('term')},
-    {id:'ads',n:()=>'Iklan & promosi',d:()=>rate().toFixed(2)+' → '+(rate()+.35).toFixed(2)+' penumpang/saat',c:cost.ads,buy:()=>S.ads++},
+    {id:'ads',n:()=>'Iklan & promosi',d:()=>'Penumpang asas '+baseRate().toFixed(1)+' → '+(baseRate()+.6).toFixed(1)+'/saat',c:cost.ads,buy:()=>S.ads++},
+    {id:'shop',n:()=>'Kedai & restoran ('+(S.shop|0)+'/10)',d:()=>'Penumpang yang menunggu berbelanja · sekarang '+rm(shopIncome())+'/saat',
+      c:()=>Math.round(20000*Math.pow(2,S.shop|0)),doneTxt:'Penuh',max:()=>(S.shop|0)>=10,buy:()=>{S.shop=(S.shop|0)+1;}},
+    {id:'hotel',n:()=>(S.hotel|0)?'Besarkan hotel ('+S.hotel+'/10)':'Bina hotel',d:()=>S.term<7?'Perlu stesen Tahap 7':'Pendapatan tetap '+rm(hotelIncome())+' → '+rm(((S.hotel|0)+1)*150)+'/saat',
+      c:()=>Math.round(150000*Math.pow(1.9,S.hotel|0)),doneTxt:'Penuh',lock:()=>S.term<7&&!(S.hotel|0)?'🔒 Tahap 7':null,can:()=>S.term>=7,max:()=>(S.hotel|0)>=10,buy:()=>{S.hotel=(S.hotel|0)+1;}},
   ],
   upBus:[
-    {id:'bus',n:()=>'Beli bas',d:()=>S.buses>=S.busGates?'Bina platform dahulu':'Muatan '+BUS_CAP+' orang · ada '+S.buses,c:cost.bus,can:()=>S.buses<S.busGates,buy:()=>{S.buses++;addVehicle('bus');}},
-    {id:'busGate',bk:'busGate',n:()=>'Platform bas baharu',d:()=>S.busGates+' / 6 platform',c:cost.busGate,max:()=>S.busGates>=6,buy:()=>startBuild('busGate')},
+    {id:'bus',n:()=>'Beli bas',d:()=>S.buses>=MAX_BAYS?'Armada bas penuh · '+S.buses+' bas':S.buses>=S.busGates?'Bina platform dahulu':'Muatan '+busCap()+' orang · ada '+S.buses,c:cost.bus,doneTxt:'Penuh',max:()=>S.buses>=MAX_BAYS,can:()=>S.buses<S.busGates,buy:()=>{S.buses++;addVehicle('bus');}},
+    {id:'busGate',bk:'busGate',n:()=>'Platform bas baharu',d:()=>S.busGates+' / '+MAX_BAYS+' platform',c:cost.busGate,max:()=>S.busGates>=MAX_BAYS,buy:()=>startBuild('busGate')},
+    {id:'busTier',n:()=>S.busTier>=2?'Armada: '+BUS_TIERS[2].n:'Naik taraf ke '+BUS_TIERS[(S.busTier|0)+1].n,
+      d:()=>S.busTier>=2?'Muatan '+busCap()+' orang setiap bas':'Muatan '+busCap()+' → '+BUS_TIERS[(S.busTier|0)+1].cap+' orang setiap bas',
+      c:()=>S.busTier>=2?0:BUS_TIERS[(S.busTier|0)+1].c,doneTxt:'Terbaik',max:()=>S.busTier>=2,buy:()=>{S.busTier=(S.busTier|0)+1;}},
   ],
   upAir:[
     {id:'airport',bk:'airport',n:()=>'Bina lapangan terbang',d:()=>'Landasan, bangunan dan satu pintu berlepas',c:cost.airport,max:()=>S.airport,buy:()=>startBuild('airport')},
-    {id:'plane',n:()=>'Beli kapal terbang',d:()=>!S.airport?'Perlu lapangan terbang':S.planes>=S.planeGates?'Bina pintu berlepas dahulu':'Muatan '+AIR_CAP+' orang · ada '+S.planes,c:cost.plane,can:()=>S.airport&&S.planes<S.planeGates,buy:()=>{S.planes++;addVehicle('air');}},
-    {id:'planeGate',bk:'planeGate',n:()=>'Pintu berlepas baharu',d:()=>S.planeGates+' / 4 pintu',c:cost.planeGate,can:()=>S.airport,max:()=>S.planeGates>=4,buy:()=>startBuild('planeGate')},
+    {id:'plane',n:()=>'Beli kapal terbang',d:()=>!S.airport?'Perlu lapangan terbang':S.planes>=maxGates()?'Armada penuh · '+maxGates()+' pesawat':S.planes>=S.planeGates?'Bina pintu berlepas dahulu':'Muatan '+airCap()+' orang · ada '+S.planes,c:cost.plane,doneTxt:'Penuh',max:()=>S.planes>=maxGates(),can:()=>S.airport&&S.planes<S.planeGates,buy:()=>{S.planes++;addVehicle('air');}},
+    {id:'planeGate',bk:'planeGate',n:()=>'Pintu berlepas baharu',d:()=>S.planeGates+' / '+maxGates()+' pintu',c:cost.planeGate,can:()=>S.airport,max:()=>S.planeGates>=maxGates(),buy:()=>startBuild('planeGate')},
+    {id:'apUp',bk:'apUp',n:()=>(S.apLvl|0)>=4?'Lapangan terbang: '+AP_LV[4].n:'Naik taraf: '+AP_LV[(S.apLvl|0)+1].n,
+      d:()=>{const l=S.apLvl|0;if(l>=4)return 'Penumpang udara ×'+AP_LV[4].mul+' · '+maxGates()+' pintu';const nx=AP_LV[l+1];
+        return (S.term<nx.lvl?'Perlu stesen Tahap '+nx.lvl+' · ':'')+'Penumpang udara ×'+AP_LV[l].mul+' → ×'+nx.mul+(l<2?' · pintu '+maxGates()+' → '+(maxGates()+2):'');},
+      c:()=>(S.apLvl|0)>=4?0:AP_LV[(S.apLvl|0)+1].c,doneTxt:'Maksimum',
+      lock:()=>!S.airport?'🔒 Lapangan':(S.apLvl|0)<4&&S.term<AP_LV[(S.apLvl|0)+1].lvl?'🔒 Tahap '+AP_LV[(S.apLvl|0)+1].lvl:null,
+      can:()=>S.airport&&(S.apLvl|0)<4&&S.term>=AP_LV[(S.apLvl|0)+1].lvl,max:()=>(S.apLvl|0)>=4,buy:()=>startBuild('apUp')},
+    {id:'airTier',n:()=>S.airTier>=2?'Armada: '+AIR_TIERS[2].n:'Naik taraf ke '+AIR_TIERS[(S.airTier|0)+1].n,
+      d:()=>S.airTier>=2?'Muatan '+airCap()+' orang setiap pesawat':'Muatan '+airCap()+' → '+AIR_TIERS[(S.airTier|0)+1].cap+' orang setiap pesawat',
+      c:()=>S.airTier>=2?0:AIR_TIERS[(S.airTier|0)+1].c,doneTxt:'Terbaik',can:()=>S.airport,max:()=>S.airTier>=2,buy:()=>{S.airTier=(S.airTier|0)+1;}},
   ],
+  upBranch:Object.keys(BASES).filter(id=>id!=='kl').map(id=>({id:'br_'+id,
+    n:()=>BASES[id].flag+' Cawangan '+BASES[id].n+(id===S.home?' (sedang diurus)':''),
+    d:()=>S.owned.includes(id)?(id===S.home?'Stesen ini · Tahap '+S.term:'Tahap '+((S.branches[id]&&S.branches[id].term)|0)+' · menjana '+rm(branchIncome(S.branches[id]))+'/saat · tukar dengan butang 📍'):
+      'Stesen penuh dengan bas & lapangan terbang sendiri'+(S.term<BASES[id].lvl?' · perlu stesen Tahap '+BASES[id].lvl:''),
+    c:()=>BASES[id].cost,doneTxt:'Dimiliki',
+    lock:()=>S.owned.includes(id)?null:S.term<BASES[id].lvl?'🔒 Tahap '+BASES[id].lvl:null,
+    can:()=>S.term>=BASES[id].lvl,max:()=>S.owned.includes(id),
+    buy:()=>{S.owned.push(id);S.branches[id]=freshStation();switchBase(id);}})),
   upBusRoutes:routeItems('bus'),
   upAirRoutes:routeItems('air')};
+/* ticket price picker */
+const priceBox=document.getElementById('priceBox');
+function buildPrice(){
+  priceBox.innerHTML='';
+  for(const [t,label] of [['bus','Bas'],['air','Kapal terbang']]){
+    const row=document.createElement('div');row.className='pr';
+    row.innerHTML='<div class="pt">'+label+' <span></span></div><div class="seg" role="radiogroup" aria-label="Harga tiket '+label+'">'+
+      PRICE.map((p,i)=>'<button type="button" role="radio" data-t="'+t+'" data-i="'+i+'">'+p.n+'</button>').join('')+'</div>';
+    priceBox.appendChild(row);
+  }
+  refreshPrice();
+}
+function refreshPrice(){
+  priceBox.querySelectorAll('.pr').forEach(row=>{const t=row.querySelector('button').dataset.t,p=priceOf(t);
+    row.querySelector('.pt span').textContent='Tambang ×'+p.f+' · penumpang ×'+p.d+' · '+(t==='bus'?busRate():airRate()).toFixed(1)+'/saat';
+    row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',+b.dataset.i===S.price[t]));});
+}
+priceBox.addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b||visiting)return;
+  S.price[b.dataset.t]=+b.dataset.i;fleetSig='';refreshPrice();renderPanel();save();cloudSoon();});
+buildPrice();
 const canBuy=u=>!(u.max&&u.max())&&!(u.bk&&building(u.bk))&&(!u.can||u.can())&&S.money>=u.c();
 function buyItem(u){if(visiting||!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();cloudSoon();}
 const els={};
@@ -1201,15 +1444,21 @@ function renderPanel(){
   const g=GOALS[S.goal];
   document.getElementById('goalTxt').textContent=g?g.t:'Semua sasaran tercapai!';
   document.getElementById('goalRw').textContent=g&&g.r?'+'+rm(g.r):'';
+  const bb=document.getElementById('baseBtn');
+  bb.hidden=!!visiting||S.owned.length<2;
+  if(!bb.hidden){const B=BASES[S.home];bb.textContent=(B?B.flag+' ':'📍 ')+(S.home==='kl'?'KL':baseName(S.home))+' ⇄';}
+  const evp=document.getElementById('evPill'),evLeft=evEnd-Date.now();
+  evp.hidden=evLeft<=0;if(evLeft>0)evp.textContent='🎉 Balik Kampung · penumpang ×2 · '+mmss(evLeft);
   refreshCard();
   if(!drawer.classList.contains('on'))return;
-  document.getElementById('stats').textContent='Penumpang dihantar: '+S.total.toLocaleString('en-MY')+' · Terlepas: '+S.lost.toLocaleString('en-MY')+' · Hab: '+Object.keys(S.hubs).length+' · Datang: '+rate().toFixed(2)+'/saat';
+  document.getElementById('stats').textContent='Penumpang dihantar: '+S.total.toLocaleString('en-MY')+' · Terlepas: '+S.lost.toLocaleString('en-MY')+' · Hab: '+Object.keys(S.hubs).length+' · Datang: '+rate().toFixed(2)+'/saat · Pendapatan kedai & hotel: '+rm(shopIncome()+hotelIncome())+'/saat'+(Object.keys(S.branches).length?' · Cawangan: '+rm(branchesIncome())+'/saat':'');
   for(const id in els){const {u,n,d,btn}=els[id];
     n.textContent=u.n();d.textContent=u.d();
     const done=u.max&&u.max(), bd=u.bk&&building(u.bk);
     const lk=u.lock&&u.lock();
     btn.textContent=done?(u.doneTxt||'Selesai'):bd?'Dibina '+mmss(bd.end-Date.now()):lk||rm(u.c());
     btn.disabled=!canBuy(u);}
+  refreshPrice();
   renderFleet();
 }
 const rb=document.getElementById('reset');let armed=0;
@@ -1369,6 +1618,7 @@ function setBoard(open){
   else if(document.activeElement&&boardEl.contains(document.activeElement))boardBtn.focus({preventScroll:true});
 }
 boardBtn.onclick=()=>setBoard(!boardEl.classList.contains('on'));
+document.getElementById('baseBtn').onclick=()=>{const o=S.owned;if(o.length<2)return;switchBase(o[(o.indexOf(S.home)+1)%o.length]);};
 document.getElementById('closeBoard').onclick=()=>setBoard(false);
 boardEl.querySelector('.lbseg').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;
   lbKey=b.dataset.k;boardEl.querySelectorAll('.lbseg button').forEach(x=>x.setAttribute('aria-selected',x===b));loadBoard();});
