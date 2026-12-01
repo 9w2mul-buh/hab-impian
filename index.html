@@ -269,7 +269,8 @@ const BUS_ROUTES=[
   {c:'srb',fare:9,time:5,cost:1000,lvl:1,via:['kl','srb'],hub:'Terminal One Seremban'},
   {c:'pg',fare:40,time:13,cost:4800,lvl:2,via:['kl','ipoh','pg'],hub:'Penang Sentral'},
   {c:'aor',fare:45,time:15,cost:10400,lvl:3,via:['kl','ipoh','pg','aor'],hub:'Terminal Shahab Perdana'},
-  {c:'kgr',fare:50,time:16,cost:20000,lvl:4,via:['kl','ipoh','pg','aor','kgr'],hub:'Terminal Bas Kangar'}];
+  {c:'kgr',fare:50,time:16,cost:20000,lvl:4,via:['kl','ipoh','pg','aor','kgr'],hub:'Terminal Bas Kangar'},
+  {c:'kl',fare:35,time:9,cost:0,lvl:1,via:['kl'],hub:'Terminal Bersepadu Selatan (TBS)'}];   // from branches back to KL
 const AIR_ROUTES=[
   {c:'pg',fare:129,time:10,cost:0,lvl:1,hub:'Lapangan Terbang Antarabangsa Pulau Pinang'},
   {c:'kk',fare:289,time:22,cost:24000,lvl:3,hub:'Lapangan Terbang Antarabangsa Kota Kinabalu'},
@@ -297,9 +298,24 @@ const AIR_ROUTES=[
   {c:'dxb',fare:1699,time:50,cost:1500000,lvl:9,hub:'Lapangan Terbang Antarabangsa Dubai'},
   {c:'jed',fare:1899,time:55,cost:1800000,lvl:9,hub:'Lapangan Terbang King Abdulaziz'},
   {c:'syd',fare:1999,time:60,cost:2500000,lvl:10,hub:'Lapangan Terbang Sydney'},
-  {c:'lhr',fare:2999,time:75,cost:4000000,lvl:11,hub:'Lapangan Terbang Heathrow'}];
+  {c:'lhr',fare:2999,time:75,cost:4000000,lvl:11,hub:'Lapangan Terbang Heathrow'},
+  {c:'kl',fare:149,time:12,cost:0,lvl:1,hub:'KLIA'}];   // from branches back to KL
 const ROUTES={bus:BUS_ROUTES,air:AIR_ROUTES};
-const HUB_BONUS=1.5;
+/* destination hubs have levels 1–5: higher fares there and steady income */
+const HUB_MUL=[1,1.5,1.75,2,2.25,2.5], HUB_MAX=5;
+const hubLv=(s,key)=>Math.min(HUB_MAX,(s.hubs&&s.hubs[key])|0);
+/* how often your fleet serves a city: vehicles on that route, and round trips per game hour */
+function serving(s,type,city){
+  const n=type==='bus'?s.buses:s.planes,vr=(s.vr&&s.vr[type])||[];let c=0;
+  for(let i=0;i<n;i++){const r=ROUTES[type][vr[i]];if(r&&r.c===city)c++;}return c;
+}
+function tripsPerHour(s,type,city){
+  const n=type==='bus'?s.buses:s.planes,vr=(s.vr&&s.vr[type])||[];let f=0;
+  for(let i=0;i<n;i++){const r=ROUTES[type][vr[i]];if(r&&r.c===city)f+=3600/(r.time+(type==='bus'?8:12));}return Math.round(f);
+}
+// hub income grows with its level and with how many of your vehicles serve it
+const hubIncomeOf=(key,L)=>{const [t,c]=key.split(':');return Math.round((t==='air'?500:150)*L*L*(1+.5*serving(S,t,c)));};
+const hubsIncome=()=>Object.keys(S.hubs||{}).reduce((a,k)=>a+hubIncomeOf(k,hubLv(S,k)),0);
 /* vehicle size upgrades */
 const BUS_TIERS=[{n:'Bas biasa',cap:20,c:0},{n:'Bas dua tingkat',cap:40,c:60000},{n:'Bas ekspres mewah',cap:60,c:400000}];
 const AIR_TIERS=[{n:'Pesawat badan sempit',cap:60,c:0},{n:'Pesawat badan lebar',cap:180,c:500000},{n:'Pesawat A380',cap:350,c:3000000}];
@@ -341,7 +357,7 @@ const GOALS=[
   {t:'Terbang ke London',ok:s=>isOpen(s,'air',25),r:10000000},
   {t:'Hantar 1 juta penumpang',ok:s=>s.total>=1e6,r:20000000},
   {t:'Buka cawangan pertama di luar negara',ok:s=>Array.isArray(s.owned)&&s.owned.length>=2,r:2000000},
-  {t:'Miliki stesen di 4 negara',ok:s=>Array.isArray(s.owned)&&s.owned.length>=4,r:50000000},
+  {t:'Miliki 4 stesen penuh',ok:s=>Array.isArray(s.owned)&&s.owned.length>=4,r:50000000},
   {t:'Bilionair: RM 1,000,000,000',ok:s=>s.money>=1e9,r:0}];
 
 const fresh=()=>({money:600,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
@@ -363,6 +379,7 @@ function normalizeS(){
   if(!S.vr||!S.vr.bus)S.vr={bus:[],air:[]};
   if(!S.vr.air)S.vr.air=[];
   if(!S.hubs)S.hubs={};
+  for(const k in S.hubs){const v=S.hubs[k];S.hubs[k]=v===true?1:Math.max(0,Math.min(5,v|0));if(!S.hubs[k])delete S.hubs[k];}
   if(!S.pub||typeof S.pub!=='object')S.pub={on:false,name:''};
   if(!S.price||typeof S.price!=='object')S.price={bus:1,air:1};
   for(const k of ['busTier','airTier','shop','hotel','apLvl'])if(!Number.isInteger(S[k])||S[k]<0)S[k]=0;
@@ -390,9 +407,13 @@ const BASES={
   kl:{n:'Kuala Lumpur',flag:'🇲🇾',roof:'#d9643a',cost:0,lvl:0},
   sg:{n:'Singapura',flag:'🇸🇬',roof:'#c62828',cost:5e6,lvl:8},
   bkk:{n:'Bangkok',flag:'🇹🇭',roof:'#d4a017',cost:15e6,lvl:10},
-  jkt:{n:'Jakarta',flag:'🇮🇩',roof:'#2e7d32',cost:30e6,lvl:12}};
+  jkt:{n:'Jakarta',flag:'🇮🇩',roof:'#2e7d32',cost:30e6,lvl:12},
+  pg:{n:'Pulau Pinang',flag:'🇲🇾',roof:'#00897b',cost:3e6,lvl:7},
+  jb:{n:'Johor Bahru',flag:'🇲🇾',roof:'#5e35b1',cost:4e6,lvl:8},
+  kk:{n:'Kota Kinabalu',flag:'🇲🇾',roof:'#ef6c00',cost:10e6,lvl:9}};
 const STATION_KEYS=['buses','busGates','airport','planes','planeGates','term','ads','qBus','qAir','vr','build','open','busTier','airTier','shop','hotel','apLvl','price'];
-const freshStation=()=>({buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,qBus:0,qAir:0,vr:{bus:[0],air:[]},build:[],open:{bus:[0],air:[0]},busTier:0,airTier:0,shop:0,hotel:0,apLvl:0,price:{bus:1,air:1}});
+const KL_BUS=BUS_ROUTES.findIndex(r=>r.c==='kl'), KL_AIR=AIR_ROUTES.findIndex(r=>r.c==='kl');
+const freshStation=()=>({buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,qBus:0,qAir:0,vr:{bus:[KL_BUS],air:[]},build:[],open:{bus:[KL_BUS],air:[KL_AIR]},busTier:0,airTier:0,shop:0,hotel:0,apLvl:0,price:{bus:1,air:1}});
 const baseName=id=>(BASES[id]||{n:CITIES[id].n}).n;
 const CITY_ROOFS=['#2d84d6','#7a5cb0','#2a9d8f','#e07a1f','#b5485d','#3f7d3a'];
 const roofOf=id=>BASES[id]?BASES[id].roof:CITY_ROOFS[[...id].reduce((a,ch)=>a+ch.charCodeAt(0),0)%CITY_ROOFS.length];
@@ -449,7 +470,7 @@ const cost={
   ads:()=>Math.round(480*Math.pow(1.55,S.ads-1)),
 };
 const rm=n=>'RM '+Math.floor(n).toLocaleString('en-MY');
-const fareOf=(type,i)=>Math.round(ROUTES[type][i].fare*(S.hubs[type+':'+ROUTES[type][i].c]?HUB_BONUS:1)*priceOf(type).f);
+const fareOf=(type,i)=>Math.round(ROUTES[type][i].fare*HUB_MUL[hubLv(S,type+':'+ROUTES[type][i].c)]*priceOf(type).f);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 
@@ -510,7 +531,7 @@ function depart(v){
 function update(dt){
   const tNow=Date.now();
   if(tNow>=evNext){evEnd=tNow+60000;evNext=tNow+240000+Math.random()*120000;floatText(W/2,H*.3,'🎉 Musim Balik Kampung! Penumpang ×2','#ffc23d');}
-  S.money+=(shopIncome()+hotelIncome()+branchesIncome())*dt;
+  S.money+=(shopIncome()+hotelIncome()+branchesIncome()+hubsIncome())*dt;
   spawnBus+=busRate()*dt;spawnAir+=airRate()*dt;
   while(spawnBus>=1){spawnBus--;if(S.qBus<qCap())S.qBus++;else S.lost++;}
   while(spawnAir>=1){spawnAir--;if(S.qAir<qCap())S.qAir++;else S.lost++;}
@@ -1132,7 +1153,7 @@ function drawMap(t){
       ctx.fillStyle=col;rr(x0,ly-h/2,w,h,h/2);ctx.fill();ctx.fillStyle='#123c3a';ctx.font='800 '+(9*bk)+'px Nunito, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x0+w/2,ly+bk*.5);ctx.textBaseline='alphabetic';k++;};
     if(active){badge('BAS','#ffc23d');if(S.airport)badge('✈','#9fd3ff');}
     else if(isHome){badge('T'+((S.branches[id]&&S.branches[id].term)|0),'#ffffff');}
-    else{if(S.hubs['bus:'+id])badge('BAS','#ffc23d');if(S.hubs['air:'+id])badge('✈','#9fd3ff');}
+    else{const lb=hubLv(S,'bus:'+id),la=hubLv(S,'air:'+id);if(lb)badge('B'+lb,'#ffc23d');if(la)badge('✈'+la,'#9fd3ff');}
   }
   for(const {v,pt,q,ang:a0} of trips){if(v.type!=='air')continue;
     const alt=(4+18*Math.sin(Math.PI*q))*pk;let ang=a0;
@@ -1179,10 +1200,16 @@ function cityInfo(id){
     }
     if(type==='air'&&!S.airport)notes.push('Penerbangan dah dibuka, tapi perlu lapangan terbang di stesen anda dahulu.');
     const key=type+':'+id,hl=hubLvl(type,i);
-    rows.push({kind:'hub',key,type,i,lvl:hl,name:hubName(type,i),built:!!S.hubs[key],
-      d:S.hubs[key]?'Sudah dibina · tambang ×'+HUB_BONUS:'Bina di sini: tambang '+rm(r.fare)+' → '+rm(r.fare*HUB_BONUS)+(S.term<hl?' · perlu stesen Tahap '+hl:'')});
+    const L=hubLv(S,key),need=hl+L,maxed=L>=HUB_MAX;
+    rows.push({kind:'hub',key,type,i,lvl:need,name:hubName(type,i)+(L?' · Tahap '+L:''),built:maxed,cost:hubCost(type,i)*Math.pow(3,L),
+      d:maxed?'Tahap maksimum · tambang ×'+HUB_MUL[L]+' · '+rm(hubIncomeOf(key,L))+'/saat':
+        (L?'Naik taraf ke Tahap '+(L+1)+': tambang ×'+HUB_MUL[L]+' → ×'+HUB_MUL[L+1]+' · pendapatan '+rm(hubIncomeOf(key,L))+' → '+rm(hubIncomeOf(key,L+1))+'/saat'
+          :'Bina di sini: tambang '+rm(r.fare)+' → '+rm(r.fare*HUB_MUL[1])+' · pendapatan '+rm(hubIncomeOf(key,1))+'/saat')+(S.term<need?' · perlu stesen Tahap '+need:'')});
   }
-  const p=(notes.join(' ')||'Buka laluan ke '+c.n+', kemudian bina terminal di sana untuk tambang lebih tinggi.')+' Stesen anda sekarang Tahap '+S.term+'.';
+  const fa=tripsPerHour(S,'air',id),fb=tripsPerHour(S,'bus',id);
+  const anyHub=rows.some(r=>r.kind==='hub');
+  const p=(notes.join(' ')||(anyHub?'Naik taraf terminal di '+c.n+' untuk tambang dan pendapatan lebih tinggi.':'Buka laluan ke '+c.n+', kemudian bina terminal di sana.'))+
+    ' Kekerapan: '+fa+' penerbangan & '+fb+' bas sejam (setiap kenderaan yang berkhidmat menambah pendapatan hab). Stesen anda Tahap '+S.term+'.';
   return{h:c.n,p,rows};
 }
 let cardMode=null;
@@ -1190,7 +1217,7 @@ function renderCity(){
   cardMode={kind:'city'};
   const info=cityInfo(selCity);
   cardEl.innerHTML='<button type="button" class="x" data-close aria-label="Tutup">✕</button><h2></h2><p></p>'+info.rows.map(r=>'<div class="row"><div><div class="n"></div><div class="d"></div></div><button type="button" class="buy" '+
-    (r.kind==='look'?'data-look="'+r.id+'"':r.kind==='switch'?'data-switch="'+r.id+'"':r.kind==='branch'?'data-branch="'+r.id+'"':r.kind==='route'?'data-route="'+r.type+':'+r.i+'"':'data-hub="'+r.key+'" data-lvl="'+r.lvl+'" data-cost="'+(r.built?-1:hubCost(r.type,r.i))+'"')+'></button></div>').join('');
+    (r.kind==='look'?'data-look="'+r.id+'"':r.kind==='switch'?'data-switch="'+r.id+'"':r.kind==='branch'?'data-branch="'+r.id+'"':r.kind==='route'?'data-route="'+r.type+':'+r.i+'"':'data-hub="'+r.key+'" data-lvl="'+r.lvl+'" data-cost="'+(r.built?-1:Math.round(r.cost))+'"')+'></button></div>').join('');
   cardEl.querySelector('h2').textContent=info.h;cardEl.querySelector('p').textContent=info.p;
   cardEl.querySelectorAll('.row').forEach((el,k)=>{const r=info.rows[k];el.querySelector('.n').textContent=r.name;el.querySelector('.d').textContent=r.d;});
   cardEl.hidden=false;refreshCard();
@@ -1212,7 +1239,7 @@ function renderLot(id){
 function refreshCard(){
   if(cardEl.hidden)return;
   cardEl.querySelectorAll('button[data-hub]').forEach(b=>{const k=+b.dataset.cost,l=+b.dataset.lvl;
-    if(k<0){b.textContent='Siap';b.disabled=true;}
+    if(k<0){b.textContent='Maksimum';b.disabled=true;}
     else if(S.term<l){b.textContent='🔒 Tahap '+l;b.disabled=true;}
     else{b.textContent=rm(k);b.disabled=S.money<k;}});
   cardEl.querySelectorAll('button[data-switch]').forEach(b=>{b.textContent='Pergi';b.disabled=!!visiting;});
@@ -1242,8 +1269,8 @@ cardEl.addEventListener('click',e=>{
   const rb2=e.target.closest('button[data-route]');
   if(rb2){if(!rb2.disabled){const [t,i]=rb2.dataset.route.split(':');buyItem(els['r'+t+i].u);renderCity();}return;}
   const b=e.target.closest('button[data-hub]');if(!b||b.disabled)return;
-  const k=+b.dataset.cost;if(visiting||S.money<k||k<0||S.term<+b.dataset.lvl)return;S.money-=k;S.hubs[b.dataset.hub]=true;
-  const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,'Hab baharu!','#ffc23d','map');save();cloudSoon();renderCity();renderPanel();});
+  const k=+b.dataset.cost;if(visiting||S.money<k||k<0||S.term<+b.dataset.lvl)return;S.money-=k;const nl=Math.min(HUB_MAX,hubLv(S,b.dataset.hub)+1);S.hubs[b.dataset.hub]=nl;
+  const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,nl>1?'Hab Tahap '+nl+'!':'Hab baharu!','#ffc23d','map');save();cloudSoon();renderCity();renderPanel();});
 
 /* ---------- input: tap, drag to pan, pinch / wheel to zoom ---------- */
 const ray=window.THREE?new THREE.Raycaster():null;
@@ -1343,7 +1370,7 @@ function openRoute(type,i){
 const routeItems=type=>ROUTES[type].map((r,i)=>({r,i})).sort((a,b)=>a.r.cost-b.r.cost).map(({r,i})=>({
   id:'r'+type+i,
   n:()=>(type==='bus'?'Bas ke ':'Terbang ke ')+CITIES[r.c].n,
-  d:()=>isOpen(S,type,i)?'Dibuka · '+rm(fareOf(type,i))+'/tiket'+(S.hubs[type+':'+r.c]?' · ada terminal':''):
+  d:()=>isOpen(S,type,i)?'Dibuka · '+rm(fareOf(type,i))+'/tiket'+(hubLv(S,type+':'+r.c)?' · hab Tahap '+hubLv(S,type+':'+r.c):''):
         'Tambang '+rm(r.fare)+' · '+r.time+' saat'+(S.term<r.lvl?' · perlu stesen Tahap '+r.lvl:'')+(type==='air'&&!S.airport?' · perlu lapangan terbang':''),
   c:()=>r.cost,
   lock:()=>r.c===S.home?'🏠 Di sini':isOpen(S,type,i)?null:S.term<r.lvl?'🔒 Tahap '+r.lvl:(type==='air'&&!S.airport)?'🔒 Lapangan':null,
@@ -1459,7 +1486,7 @@ function renderPanel(){
   evp.hidden=evLeft<=0;if(evLeft>0)evp.textContent='🎉 Balik Kampung · penumpang ×2 · '+mmss(evLeft);
   refreshCard();
   if(!drawer.classList.contains('on'))return;
-  document.getElementById('stats').textContent='Penumpang dihantar: '+S.total.toLocaleString('en-MY')+' · Terlepas: '+S.lost.toLocaleString('en-MY')+' · Hab: '+Object.keys(S.hubs).length+' · Datang: '+rate().toFixed(2)+'/saat · Pendapatan kedai & hotel: '+rm(shopIncome()+hotelIncome())+'/saat'+(Object.keys(S.branches).length?' · Cawangan: '+rm(branchesIncome())+'/saat':'');
+  document.getElementById('stats').textContent='Penumpang dihantar: '+S.total.toLocaleString('en-MY')+' · Terlepas: '+S.lost.toLocaleString('en-MY')+' · Hab: '+Object.keys(S.hubs).length+' · Datang: '+rate().toFixed(2)+'/saat · Pendapatan kedai & hotel: '+rm(shopIncome()+hotelIncome())+'/saat'+(Object.keys(S.branches).length?' · Cawangan: '+rm(branchesIncome())+'/saat':'')+(Object.keys(S.hubs).length?' · Hab destinasi: '+rm(hubsIncome())+'/saat':'');
   for(const id in els){const {u,n,d,btn}=els[id];
     n.textContent=u.n();d.textContent=u.d();
     const done=u.max&&u.max(), bd=u.bk&&building(u.bk);
@@ -1674,19 +1701,20 @@ function enterVisit(uid){
 function enterCity(id){
   const me=own(),c=CITIES[id];
   const bi=BUS_ROUTES.findIndex(r=>r.c===id), ai=AIR_ROUTES.findIndex(r=>r.c===id);
-  const hubBus=!!me.hubs['bus:'+id], hubAir=!!me.hubs['air:'+id];
+  const lb=hubLv(me,'bus:'+id), la=hubLv(me,'air:'+id), hubBus=lb>0, hubAir=la>0;
   const serve=t=>V.filter(v=>v.type===t&&ROUTES[t][(me.vr[t]||[])[v.gate]]&&ROUTES[t][me.vr[t][v.gate]].c===id).length;
   const nb=serve('bus'), na=serve('air');
   const st=Object.assign(freshStation(),{
     home:id,owned:[id],branches:{},hubs:me.hubs,money:me.money,total:me.total,goal:GOALS.length,
-    term:hubBus?(hubAir?8:5):2,ads:me.ads,busTier:me.busTier,airTier:me.airTier,
+    term:hubBus?Math.min(12,1+lb*2):2,apLvl:hubAir?Math.min(4,la-1+(na>=4?1:0)):0,ads:me.ads,busTier:me.busTier,airTier:me.airTier,
     buses:Math.max(1,nb),busGates:Math.max(2,Math.min(MAX_BAYS,nb+1)),
     airport:hubAir||ai>=0&&na>0,planes:na,planeGates:Math.max(1,Math.min(8,na)),
     cityLook:{name:hubBus?hubName('bus',bi):hubAir?hubName('air',ai):'Hentian '+c.n}});
   const parts=[];
-  if(bi>=0)parts.push(hubBus?'🚌 '+hubName('bus',bi):'🚌 hentian kecil');
-  if(ai>=0)parts.push(hubAir?'✈️ '+hubName('air',ai):'✈️ tiada terminal');
-  lookAt(st,'Melihat bandar',c.n,parts.join(' · ')+' · '+nb+' bas & '+na+' pesawat anda ke sini',true);
+  if(bi>=0)parts.push(hubBus?'🚌 '+hubName('bus',bi)+' (Tahap '+lb+')':'🚌 hentian kecil');
+  if(ai>=0)parts.push(hubAir?'✈️ '+hubName('air',ai)+' (Tahap '+la+')':'✈️ tiada terminal');
+  parts.push(tripsPerHour(me,'air',id)+' penerbangan & '+tripsPerHour(me,'bus',id)+' bas sejam');
+  lookAt(st,'Melihat bandar',c.n,parts.join(' · '),true);
 }
 function exitVisit(){
   if(!visiting)return;
