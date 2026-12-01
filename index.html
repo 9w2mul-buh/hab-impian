@@ -162,6 +162,8 @@ const CITIES={
   ktn:{n:'Kuantan',...P(103.33,3.82)},
   jb:{n:'Johor Bahru',...P(103.76,1.6)},
   sg:{n:'Singapura',...P(103.95,1.2)},
+  kt:{n:'Kuala Terengganu',...P(103.13,5.33)},
+  kb:{n:'Kota Bharu',...P(102.24,6.13)},
   pg:{n:'Pulau Pinang',...P(100.33,5.41)},
   kk:{n:'Kota Kinabalu',...P(116.07,5.98)},
   kch:{n:'Kuching',...P(110.35,1.55)},
@@ -173,7 +175,9 @@ const BUS_ROUTES=[
   {c:'mlk',fare:10,time:10,cost:450,via:['kl','mlk']},
   {c:'ktn',fare:15,time:12,cost:1600,via:['kl','ktn']},
   {c:'jb',fare:22,time:14,cost:4500,via:['kl','mlk','jb']},
-  {c:'sg',fare:32,time:16,cost:12000,via:['kl','mlk','jb','sg']}];
+  {c:'sg',fare:32,time:16,cost:12000,via:['kl','mlk','jb','sg']},
+  {c:'kt',fare:40,time:18,cost:22000,via:['kl','ktn','kt']},
+  {c:'kb',fare:48,time:20,cost:38000,via:['kl','ktn','kt','kb']}];
 const AIR_ROUTES=[
   {c:'pg',fare:55,time:14,cost:0},{c:'kk',fare:95,time:17,cost:6000},
   {c:'kch',fare:140,time:19,cost:16000},{c:'bkk',fare:220,time:22,cost:42000},
