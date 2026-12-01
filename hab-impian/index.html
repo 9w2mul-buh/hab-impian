@@ -80,6 +80,16 @@ body{background:var(--board);color:var(--ink);font-family:var(--body);padding:0}
 button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .how{font-size:.85rem;color:var(--muted);margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .stats{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.acct{display:flex;flex-direction:column;gap:8px}
+.acct .who{display:flex;align-items:center;gap:10px}
+.acct .av{width:36px;height:36px;border-radius:50%;background:var(--sun);color:#3a2600;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:1.1rem;flex:none}
+.acct .nm{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .st{font-size:.78rem;color:var(--muted)}
+.acct .err{font-size:.8rem;color:#ffb4a8}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--body);font-weight:800;font-size:.95rem;border:0;border-radius:11px;padding:10px 14px;background:#ffffff;color:#1f1f1f;cursor:pointer;box-shadow:0 4px 0 #9fb8b4}
+.gbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #9fb8b4}
+.gbtn svg{width:18px;height:18px}
+.lbtn{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-family:var(--body);cursor:pointer;align-self:flex-start}
 .fleet{font-size:.82rem;color:var(--muted)}
 .fr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--line);align-items:center}
 .fr:last-child{border-bottom:0}
@@ -114,6 +124,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <aside class="drawer" id="drawer" aria-label="Menu permainan">
     <div class="dh"><h2>Menu</h2><b id="money2">RM 0</b><button type="button" class="x" id="closeMenu" aria-label="Tutup menu">✕</button></div>
     <div class="dbody">
+      <div class="acct panel" id="acct"></div>
       <div class="stats panel" id="stats"></div>
       <div class="sec">Stesen</div>
       <div id="upTerminal" class="stack"></div>
@@ -137,6 +148,9 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
 <script>
 /* ---------- world data (map plan coords 900x540) ---------- */
 const PW=900,PH=540;
@@ -188,10 +202,15 @@ const GOALS=[
 const fresh=()=>({money:150,buses:1,busGates:2,airport:false,planes:0,planeGates:1,term:1,ads:1,busRoute:0,airRoute:0,qBus:0,qAir:0,total:0,lost:0,goal:0,hubs:{},vr:{bus:[0],air:[]},build:[]});
 let S=fresh();
 try{const raw=localStorage.getItem('habImpian1');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
-if(!S.vr||!S.vr.bus)S.vr={bus:[],air:[]};
-if(!Array.isArray(S.build))S.build=[];
-for(let i=0;i<S.buses;i++)if(S.vr.bus[i]==null)S.vr.bus[i]=S.busRoute;
-for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null)S.vr.air[i]=S.airRoute;
+function normalizeS(){
+  if(!S.vr||!S.vr.bus)S.vr={bus:[],air:[]};
+  if(!S.vr.air)S.vr.air=[];
+  if(!S.hubs)S.hubs={};
+  if(!Array.isArray(S.build))S.build=[];
+  for(let i=0;i<S.buses;i++)if(S.vr.bus[i]==null)S.vr.bus[i]=S.busRoute;
+  for(let i=0;i<S.planes;i++)if(S.vr.air[i]==null)S.vr.air[i]=S.airRoute;
+}
+normalizeS();
 const save=()=>{try{localStorage.setItem('habImpian1',JSON.stringify(S));}catch(e){}};
 
 const qCap=()=>15+15*S.term;
@@ -261,7 +280,7 @@ function update(dt){
   while(spawnAcc>=1){spawnAcc--;addPax(1);}
   const now=Date.now();
   for(const b of [...S.build])if(now>=b.end){
-    S.build.splice(S.build.indexOf(b),1);BUILD_DONE[b.k]();save();
+    S.build.splice(S.build.indexOf(b),1);BUILD_DONE[b.k]();save();cloudSoon();
     floatText(W/2,H*.4,'Siap dibina!','#ffc23d');
   }
   for(const v of V){
@@ -779,13 +798,16 @@ function refreshCard(){
     if(bd){b.textContent='Dibina '+mmss(bd.end-Date.now());b.disabled=true;}
     else{b.textContent='Bina · '+rm(u.c());b.disabled=!canBuy(u);}}
 }
+function hideCard(){if(cardMode&&cardMode.kind==='cloud'&&!cardEl.hidden)return;cardEl.hidden=true;}
 cardEl.addEventListener('click',e=>{
+  const cb=e.target.closest('button[data-cloud]');
+  if(cb){resolveCloudChoice(cb.dataset.cloud);return;}
   if(e.target.closest('[data-close]')){cardEl.hidden=true;return;}
   const bb=e.target.closest('button[data-buy]');
   if(bb&&!bb.disabled){buyItem(els[bb.dataset.buy].u);cardEl.hidden=true;return;}
   const b=e.target.closest('button[data-hub]');if(!b||b.disabled)return;
   const k=+b.dataset.cost;if(S.money<k||k<0)return;S.money-=k;S.hubs[b.dataset.hub]=true;
-  const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,'Hab baharu!','#ffc23d','map');save();renderCity();renderPanel();});
+  const c=CITIES[b.dataset.hub.split(':')[1]];floatText(c.x,c.y-26,'Hab baharu!','#ffc23d','map');save();cloudSoon();renderCity();renderPanel();});
 
 /* ---------- input: tap, drag to pan, pinch / wheel to zoom ---------- */
 const ray=window.THREE?new THREE.Raycaster():null;
@@ -795,11 +817,11 @@ function handleTap(x,y){
     const px=(x-MX.ox)/MX.m, py=(y-MX.oy)/MX.m, K=1/MX.m;
     let best=null,bd=Math.max(22,34*K);
     for(const id in CITIES){const c=CITIES[id],d=Math.min(Math.hypot(c.x-px,c.y-py),Math.hypot(c.x-px,c.y-12-py));if(d<bd){bd=d;best=id;}}
-    if(best){selCity=best;renderCity();}else cardEl.hidden=true;
+    if(best){if(cardMode&&cardMode.kind==='cloud'&&!cardEl.hidden)return;selCity=best;renderCity();}else hideCard();
     return;
   }
   if(!three)return;
-  for(const p of pinsScr)if(Math.hypot(p.x-x,p.y-y)<30){renderLot(p.id);return;}
+  for(const p of pinsScr)if(Math.hypot(p.x-x,p.y-y)<30){if(cardMode&&cardMode.kind==='cloud'&&!cardEl.hidden)return;renderLot(p.id);return;}
   const tapV=v=>{if(v.load>0)depart(v);else{const p=pos(v),s=toScreenW(p.x,4,p.z);floatText(s.x,s.y,'Tiada penumpang','#ffc23d');}};
   ray.setFromCamera({x:x/W*2-1,y:-(y/H*2-1)},three.camera);
   for(const h of ray.intersectObjects(three.vehG.children,true)){const v=h.object.userData.v;if(v&&v.state==='load'){tapV(v);return;}}
@@ -807,7 +829,7 @@ function handleTap(x,y){
   for(const v of V){if(v.state!=='load')continue;const p=pos(v),s=toScreenW(p.x,1.5,p.z),d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=v;}}
   if(best){tapV(best);return;}
   if(ray.intersectObjects([...three.houseHit,...(three.airHit||[])],false).length){addPax(1);floatText(x,y,'+1','#ffffff');return;}
-  cardEl.hidden=true;
+  hideCard();
 }
 function zoomBy(f){
   if(view==='map'){const old=mapZoom;mapZoom=clamp(mapZoom*f,1,3.5);const r=mapZoom/old;mapPan.x*=r;mapPan.y*=r;}
@@ -848,7 +870,7 @@ const tabT=document.getElementById('tabT'),tabM=document.getElementById('tabM'),
 let hintShown=true;
 function hideHint(){if(hintShown){hintShown=false;hint.style.opacity='0';}}
 function setView(v){view=v;tabT.setAttribute('aria-selected',v==='terminal');tabM.setAttribute('aria-selected',v==='map');
-  glEl.style.visibility=v==='terminal'?'visible':'hidden';cardEl.hidden=true;
+  glEl.style.visibility=v==='terminal'?'visible':'hidden';hideCard();
   hint.textContent=v==='terminal'?'Ketik pin + untuk membina · ketik stesen untuk panggil penumpang · seret & cubit':'Ketik bandar untuk bina hab · seret untuk gerak · cubit untuk zum';
   hint.style.opacity='1';hintShown=true;}
 tabT.onclick=()=>setView('terminal');tabM.onclick=()=>setView('map');
@@ -859,7 +881,7 @@ function setMenu(open){drawer.classList.toggle('on',open);scrim.classList.toggle
 menuBtn.onclick=()=>setMenu(!drawer.classList.contains('on'));
 document.getElementById('closeMenu').onclick=()=>setMenu(false);
 scrim.onclick=()=>setMenu(false);
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawer.classList.contains('on'))setMenu(false);else cardEl.hidden=true;}
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawer.classList.contains('on'))setMenu(false);else hideCard();}
   else if((e.key==='m'||e.key==='M')&&!e.target.closest('select,input'))setMenu(!drawer.classList.contains('on'));});
 
 const fsBtn=document.getElementById('fsBtn');
@@ -894,7 +916,7 @@ const UP={
     {id:'airRoute',n:()=>S.airRoute<AIR_ROUTES.length-1?'Penerbangan ke '+CITIES[AIR_ROUTES[S.airRoute+1].c].n:'Semua destinasi dibuka',d:()=>'Terjauh: '+CITIES[AIR_ROUTES[S.airRoute].c].n+' · '+rm(AIR_ROUTES[S.airRoute].fare)+'/tiket',c:()=>S.airRoute<AIR_ROUTES.length-1?AIR_ROUTES[S.airRoute+1].cost:0,can:()=>S.airport,max:()=>S.airRoute>=AIR_ROUTES.length-1,buy:()=>unlockRoute('air')},
   ]};
 const canBuy=u=>!(u.max&&u.max())&&!(u.bk&&building(u.bk))&&(!u.can||u.can())&&S.money>=u.c();
-function buyItem(u){if(!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();}
+function buyItem(u){if(!canBuy(u))return;S.money-=u.c();u.buy();renderPanel();if(!cardEl.hidden&&cardMode&&cardMode.kind==='city')renderCity();save();cloudSoon();}
 const els={};
 for(const box in UP){const host=document.getElementById(box);
   for(const u of UP[box]){
@@ -930,7 +952,7 @@ function renderFleet(){
 function renderPanel(){
   const m=rm(S.money);
   document.getElementById('money').textContent=m;document.getElementById('money2').textContent=m;
-  document.getElementById('rate').textContent=rate().toFixed(2)+'/s';
+  document.getElementById('rate').textContent=rate().toFixed(2)+'/s'+(user&&cloudReady?' · ☁':'');
   const g=GOALS[S.goal];
   document.getElementById('goalTxt').textContent=g?g.t:'Semua sasaran tercapai!';
   document.getElementById('goalRw').textContent=g&&g.r?'+'+rm(g.r):'';
@@ -946,7 +968,114 @@ function renderPanel(){
 }
 const rb=document.getElementById('reset');let armed=0;
 rb.addEventListener('click',()=>{if(!armed){armed=1;rb.textContent='Ketik lagi untuk padam kemajuan';rb.classList.add('armed');setTimeout(()=>{armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');},3000);return;}
-  S=fresh();makeVehicles();fleetSig='';save();armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');cardEl.hidden=true;renderPanel();});
+  S=fresh();makeVehicles();fleetSig='';save();pushCloud();armed=0;rb.textContent='Mula semula';rb.classList.remove('armed');cardEl.hidden=true;renderPanel();});
+
+/* ---------- cloud save: Google sign-in + Firestore (saves/{uid}) ---------- */
+const FB_CONFIG={apiKey:'AIzaSyB3yQiIpPfE6UJy_JjhWenf9h5zBQDcl-E',authDomain:'bah-impian.firebaseapp.com',projectId:'bah-impian',
+  storageBucket:'bah-impian.firebasestorage.app',messagingSenderId:'273929564996',appId:'1:273929564996:web:0a2e5e2a7bd721d713dd11'};
+let fb=null,user=null,cloudReady=false,lastCloud=0,cloudT=null,cloudMsg='',cloudErr='',pendingCloud=null,signingIn=false;
+const acctEl=document.getElementById('acct');
+const G_ICON='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const ERR_MS={'auth/unauthorized-domain':'Log masuk hanya berfungsi di laman rasmi permainan (9w2mul-buh.github.io).',
+  'auth/network-request-failed':'Tiada sambungan internet. Cuba lagi.','auth/popup-closed-by-user':'',
+  'auth/internal-error':'Ralat dalaman. Cuba lagi sebentar.','permission-denied':'Akses ke simpanan awan ditolak.'};
+const summ=s=>rm(s.money||0)+' · '+(s.total||0).toLocaleString('en-MY')+' penumpang · Tahap '+(s.term||1)+(s.airport?' · ada lapangan terbang':'');
+function renderAccount(){
+  if(!acctEl)return;
+  let h='<div class="lbl" style="font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">Simpanan awan</div>';
+  if(!fb){h+='<div class="st">Simpanan awan tidak tersedia di sini. Kemajuan disimpan dalam pelayar ini.</div>';}
+  else if(!user){
+    h+='<div class="st">Log masuk supaya kemajuan disimpan di awan dan boleh disambung di telefon atau komputer lain.</div>'+
+       '<button type="button" class="gbtn" id="gIn"'+(signingIn?' disabled':'')+'>'+G_ICON+(signingIn?'Membuka…':'Log masuk dengan Google')+'</button>';
+  } else {
+    const nm=user.displayName||user.email||'Pemain';
+    h+='<div class="who"><div class="av" aria-hidden="true"></div><div style="min-width:0"><div class="nm"></div><div class="st" id="cMsg"></div></div></div>'+
+       '<button type="button" class="lbtn" id="gOut">Log keluar</button>';
+    acctEl.innerHTML=h+(cloudErr?'<div class="err"></div>':'');
+    acctEl.querySelector('.av').textContent=nm.trim().charAt(0).toUpperCase();
+    acctEl.querySelector('.nm').textContent=nm;
+    acctEl.querySelector('#cMsg').textContent=cloudMsg;
+    if(cloudErr)acctEl.querySelector('.err').textContent=cloudErr;
+    return;
+  }
+  acctEl.innerHTML=h+(cloudErr?'<div class="err"></div>':'');
+  if(cloudErr)acctEl.querySelector('.err').textContent=cloudErr;
+}
+acctEl.addEventListener('click',e=>{
+  if(e.target.closest('#gIn'))signIn();
+  else if(e.target.closest('#gOut'))signOutCloud();
+});
+function showErr(e){const c=(e&&e.code)||'';cloudErr=c in ERR_MS?ERR_MS[c]:'Gagal: '+(c||(e&&e.message)||'ralat tidak diketahui');renderAccount();}
+async function signIn(){
+  if(!fb)return;cloudErr='';signingIn=true;renderAccount();
+  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await fb.auth.signInWithPopup(p);}
+  catch(e){
+    if(['auth/popup-blocked','auth/operation-not-supported-in-environment','auth/cancelled-popup-request'].includes(e.code)){
+      try{await fb.auth.signInWithRedirect(p);return;}catch(e2){showErr(e2);}
+    } else showErr(e);
+  }
+  signingIn=false;renderAccount();
+}
+async function signOutCloud(){
+  try{await pushCloud(true);}catch(_){}
+  try{await fb.auth.signOut();}catch(e){showErr(e);}
+  cloudReady=false;cloudMsg='';renderAccount();
+}
+function pushCloud(force){
+  if(!fb||!user||(!cloudReady&&!force))return Promise.resolve();
+  clearTimeout(cloudT);
+  const uid=user.uid;
+  return fb.db.collection('saves').doc(uid).set({
+    state:JSON.stringify(S),money:Math.floor(S.money),total:S.total,term:S.term,
+    savedAt:firebase.firestore.FieldValue.serverTimestamp()
+  }).then(()=>{lastCloud=Date.now();cloudErr='';cloudMsg='Disimpan ke awan · '+new Date().toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit'});renderAccount();})
+    .catch(e=>{showErr(e);});
+}
+function cloudSoon(){if(!user||!cloudReady)return;clearTimeout(cloudT);cloudT=setTimeout(()=>pushCloud(),4000);}
+function applyState(cs){
+  S=Object.assign(fresh(),cs);normalizeS();makeVehicles();fleetSig='';save();
+  cardEl.hidden=true;renderPanel();
+}
+function showCloudChoice(cs){
+  pendingCloud=cs;cardMode={kind:'cloud'};setMenu(false);
+  cardEl.innerHTML='<h2>Pilih simpanan</h2><p>Ada dua simpanan berbeza. Pilih yang mahu diteruskan. Yang satu lagi akan diganti.</p>'+
+    '<div class="row"><div><div class="n">Simpanan awan</div><div class="d" id="sumC"></div></div><button type="button" class="buy" data-cloud="cloud">Guna ini</button></div>'+
+    '<div class="row"><div><div class="n">Peranti ini</div><div class="d" id="sumL"></div></div><button type="button" class="buy" data-cloud="local">Guna ini</button></div>';
+  cardEl.querySelector('#sumC').textContent=summ(cs);
+  cardEl.querySelector('#sumL').textContent=summ(S);
+  cardEl.hidden=false;
+}
+function resolveCloudChoice(which){
+  if(which==='cloud'&&pendingCloud){applyState(pendingCloud);floatText(W/2,H*.3,'Simpanan awan dimuatkan','#ffffff');}
+  pendingCloud=null;cardMode=null;cardEl.hidden=true;cloudReady=true;pushCloud();
+}
+async function onUser(u){
+  user=u;signingIn=false;cloudReady=false;cloudErr='';
+  if(!u){renderAccount();return;}
+  cloudMsg='Memuatkan simpanan…';renderAccount();
+  try{
+    const snap=await fb.db.collection('saves').doc(u.uid).get();
+    let cs=null;
+    if(snap.exists){try{cs=JSON.parse(snap.data().state);}catch(_){cs=null;}}
+    const localFresh=S.total<30&&!S.airport&&S.buses<=1&&S.term<=1&&S.busRoute===0;
+    if(!cs){cloudReady=true;await pushCloud();floatText(W/2,H*.3,'Kemajuan kini disimpan ke awan','#ffffff');}
+    else if(localFresh){applyState(cs);cloudReady=true;cloudMsg='Simpanan awan dimuatkan';renderAccount();floatText(W/2,H*.3,'Selamat kembali!','#ffffff');}
+    else if((cs.total||0)===S.total&&Math.floor(cs.money||0)===Math.floor(S.money)){cloudReady=true;cloudMsg='Simpanan awan sama dengan peranti ini';renderAccount();}
+    else showCloudChoice(cs);
+  }catch(e){showErr(e);cloudMsg='';}
+}
+function initCloud(){
+  if(!window.firebase||!firebase.initializeApp){renderAccount();return;}
+  try{
+    firebase.initializeApp(FB_CONFIG);
+    fb={auth:firebase.auth(),db:firebase.firestore()};
+    fb.auth.getRedirectResult().catch(showErr);
+    fb.auth.onAuthStateChanged(onUser);
+  }catch(e){fb=null;}
+  renderAccount();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pushCloud();});
 
 /* ---------- sizing & loop ---------- */
 function resize(){
@@ -968,8 +1097,9 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   acc+=dt;saveAcc+=dt;
   if(acc>.25){acc=0;renderPanel();}
   if(saveAcc>5){saveAcc=0;save();}
+  if(user&&cloudReady&&Date.now()-lastCloud>60000){lastCloud=Date.now();pushCloud();}
   requestAnimationFrame(loop);}
-setView('terminal');renderPanel();requestAnimationFrame(loop);
+setView('terminal');renderPanel();initCloud();requestAnimationFrame(loop);
 addEventListener('pagehide',save);
 </script>
 
