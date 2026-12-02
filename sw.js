@@ -1,7 +1,7 @@
 // Hab Impian service worker: lets the game install as an app and open without a connection.
 // Game files are fetched fresh when online and served from cache when offline.
 // Sign-in and cloud saves (Google/Firebase) always go to the network and are never cached.
-const CACHE = 'hab-impian-v8';
+const CACHE = 'hab-impian-v9';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const LIBS = /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 
